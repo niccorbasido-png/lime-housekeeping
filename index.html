@@ -1,0 +1,3765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LIME Housekeeping Operations Suite</title>
+
+  <!-- Fonts: Playfair Display (Luxury Serif) & Inter (Clean Sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            alabaster: '#F8F9FA',
+            navy: {
+              DEFAULT: '#1B2A4A',
+              dark: '#111C33',
+              light: '#273C66',
+            },
+            champagne: {
+              DEFAULT: '#C5A059',
+              light: '#DEC288',
+              pale: '#F6EFE0',
+            },
+            emeraldOps: '#1E7E5B',
+            crimsonOps: '#C0392B',
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- jsPDF & jsPDF-AutoTable for Branded PDF Reports -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #F8F9FA;
+      color: #1B2A4A;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-alabaster text-navy antialiased selection:bg-champagne-pale selection:text-navy">
+
+  <!-- ==================== LOGIN / ROLE SWITCHER OVERLAY ==================== -->
+  <div id="loginOverlay" class="fixed inset-0 z-50 bg-navy-dark/95 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-champagne/40 overflow-hidden">
+      <div class="bg-navy px-6 py-6 text-center border-b-2 border-champagne">
+        <p class="text-[10px] font-bold uppercase tracking-[0.25em] text-champagne">LIME Resort Bohol</p>
+        <h1 class="font-serif text-2xl font-bold text-white mt-1">Housekeeping Operations</h1>
+        <p class="text-xs text-slate-300 mt-1">Select your account &amp; enter 4-digit PIN</p>
+      </div>
+      <div class="p-6 space-y-5">
+        <div id="loginAccountGrid" class="grid grid-cols-1 gap-2.5"></div>
+        <form id="loginPinForm" onsubmit="handleLoginSubmit(event)" class="space-y-3">
+          <div>
+            <label for="loginPinInput" class="block text-xs font-semibold text-slate-600 mb-1.5">4-Digit Security PIN</label>
+            <input
+              id="loginPinInput"
+              type="password"
+              inputmode="numeric"
+              maxlength="4"
+              autocomplete="off"
+              placeholder="••••"
+              class="w-full text-center tracking-[0.6em] text-xl font-bold py-3 px-4 rounded-2xl border border-slate-200 bg-alabaster text-navy focus:outline-none focus:ring-2 focus:ring-champagne"
+              required
+            />
+            <p id="loginErrorMsg" class="hidden text-xs font-medium text-crimsonOps mt-1.5 text-center"></p>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-2xl bg-navy hover:bg-navy-light text-white font-semibold text-sm shadow-md transition">
+            Unlock Operations Suite
+          </button>
+        </form>
+        <p class="text-[11px] text-center text-slate-400">
+          Default PINs &mdash; Admin: <span class="font-semibold text-navy">1234</span> &bull; Sup 1: <span class="font-semibold text-navy">1111</span> &bull; Sup 2: <span class="font-semibold text-navy">2222</span>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APPLICATION SHELL ==================== -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col lg:flex-row">
+    <!-- DESKTOP SIDEBAR -->
+    <aside class="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-navy text-white border-r border-champagne/25 z-30">
+      <div class="px-5 py-5 border-b border-white/10">
+        <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-champagne">LIME Resort Bohol</p>
+        <h1 class="font-serif text-xl font-bold text-white mt-0.5 leading-tight">Housekeeping Suite</h1>
+      </div>
+
+      <nav id="desktopSidebarNav" class="flex-1 overflow-y-auto px-3 py-4 space-y-1"></nav>
+
+      <div class="p-4 border-t border-white/10 space-y-2 bg-navy-dark/40">
+        <div class="flex items-center gap-2.5">
+          <div id="sidebarUserAvatar" class="w-9 h-9 rounded-xl bg-champagne text-navy font-bold text-xs flex items-center justify-center shrink-0">EH</div>
+          <div class="min-w-0">
+            <p id="sidebarUserName" class="text-xs font-semibold text-white truncate">Executive Housekeeper</p>
+            <p id="sidebarUserRole" class="text-[10px] text-champagne uppercase tracking-wider">Admin</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 pt-1">
+          <button id="sidebarSettingsBtn" type="button" onclick="openAccountSettingsModal()" class="hidden px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-champagne transition">
+            Settings
+          </button>
+          <button type="button" onclick="openLoginOverlay()" class="col-span-2 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition" id="sidebarSwitchUserBtn">
+            Switch Account
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT WRAPPER -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-h-screen">
+      <!-- TOP HEADER -->
+      <header class="no-print sticky top-0 z-20 bg-navy lg:bg-white text-white lg:text-navy border-b border-champagne/30 lg:border-slate-200 px-4 sm:px-6 py-3">
+        <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="lg:hidden text-[9px] font-bold uppercase tracking-[0.2em] text-champagne">LIME Resort Bohol</p>
+            <h2 id="headerPageTitle" class="font-serif text-lg sm:text-xl font-bold truncate">Executive Dashboard</h2>
+          </div>
+
+          <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div class="hidden sm:block text-right">
+              <p id="headerDate" class="text-[11px] text-slate-300 lg:text-slate-500 font-medium"></p>
+              <p id="headerClock" class="text-xs font-semibold text-champagne lg:text-navy tabular-nums"></p>
+            </div>
+            <!-- Notification Bell Button -->
+            <button type="button" id="notifBellBtn" onclick="openNotificationDrawer()" class="relative p-2 rounded-xl bg-white/10 lg:bg-alabaster hover:bg-white/20 lg:hover:bg-champagne-pale text-white lg:text-navy border border-white/10 lg:border-slate-200 transition" aria-label="Notifications">
+              <span id="notifPulseRing" class="hidden absolute -inset-0.5 rounded-xl border-2 border-crimsonOps/60 animate-ping pointer-events-none"></span>
+              <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+              </svg>
+              <span id="notifUnreadBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-crimsonOps text-white text-[10px] font-bold flex items-center justify-center shadow-sm">0</span>
+            </button>
+            <button type="button" id="mobileSettingsBtn" onclick="openAccountSettingsModal()" class="lg:hidden hidden p-2 rounded-xl bg-white/10 text-champagne" aria-label="Settings">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </button>
+            <button type="button" onclick="openLoginOverlay()" class="lg:hidden px-2.5 py-1.5 rounded-xl bg-white/10 text-[11px] font-semibold text-white">
+              Switch
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- MAIN DYNAMIC VIEWPORT -->
+      <main id="mainContainer" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 pb-24 lg:pb-10"></main>
+    </div>
+
+    <!-- MOBILE BOTTOM NAVIGATION BAR -->
+    <nav id="mobileBottomNav" class="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-navy text-white border-t border-white/10 px-2 py-1.5 flex items-center justify-around gap-1 overflow-x-auto no-scrollbar"></nav>
+  </div>
+
+  <!-- ==================== SLIDE-OVER NOTIFICATION DRAWER ==================== -->
+  <div id="notificationDrawerBackdrop" onclick="closeNotificationDrawer()" class="no-print fixed inset-0 z-40 hidden bg-navy-dark/60 backdrop-blur-xs transition-opacity"></div>
+  <aside id="notificationDrawer" class="no-print fixed inset-y-0 right-0 z-50 w-full max-w-md bg-white shadow-2xl border-l border-champagne/30 transform translate-x-full transition-transform duration-300 ease-out flex flex-col" role="dialog" aria-modal="true" aria-label="Notifications">
+    <!-- Drawer Header -->
+    <div class="bg-navy px-5 py-4 border-b-2 border-champagne flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <h2 class="font-serif text-lg font-semibold text-white">Notifications</h2>
+        <span id="notifDrawerUnreadPill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-crimsonOps text-white">0 unread</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button type="button" onclick="markAllNotificationsRead()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-champagne transition">Mark All Read</button>
+        <button type="button" onclick="clearReadNotifications()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-medium text-slate-200 transition">Clear Read</button>
+        <button type="button" onclick="closeNotificationDrawer()" class="p-1.5 rounded-lg text-slate-300 hover:text-white" aria-label="Close notifications">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Admin Quick Broadcast Section -->
+    <div id="notifBroadcastWrap" class="hidden border-b border-slate-200 bg-champagne-pale/50 px-4 py-3 shrink-0">
+      <button type="button" onclick="toggleBroadcastForm()" class="w-full flex items-center justify-between text-xs font-bold text-navy">
+        <span class="flex items-center gap-1.5"><span class="text-champagne text-sm">+</span> Send Team Alert</span>
+        <span id="notifBroadcastChevron" class="text-slate-400">▼</span>
+      </button>
+      <form id="notifBroadcastForm" onsubmit="handleSendBroadcast(event)" class="hidden mt-3 space-y-2.5">
+        <div class="grid grid-cols-2 gap-2">
+          <select id="bcTargetInput" class="px-2.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-navy"></select>
+          <select id="bcPriorityInput" class="px-2.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-navy">
+            <option value="normal">Normal Priority</option>
+            <option value="high">High Priority</option>
+            <option value="vip">VIP Alert</option>
+          </select>
+        </div>
+        <input id="bcTitleInput" type="text" required placeholder="Alert headline (e.g., VIP Arrival Update)" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-navy" />
+        <textarea id="bcMessageInput" rows="2" required placeholder="Message for housekeeping team..." class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-navy"></textarea>
+        <button type="submit" class="w-full py-2 rounded-xl bg-navy hover:bg-navy-light text-white text-xs font-semibold shadow-xs transition">Broadcast Alert Now</button>
+      </form>
+    </div>
+
+    <!-- Filter Tabs -->
+    <div id="notifFilterTabs" class="px-4 py-2.5 bg-alabaster border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
+
+    <!-- Notification List -->
+    <div id="notifDrawerList" class="flex-1 overflow-y-auto p-4 space-y-2.5 bg-alabaster/40"></div>
+  </aside>
+
+  <!-- ==================== MODAL: ASSIGN SUPERVISOR TASK (ATOMIC) ==================== -->
+  <div id="assignTaskModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-navy-dark/70 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl shadow-2xl border border-champagne/40 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div class="bg-navy px-5 py-4 border-b-2 border-champagne flex items-center justify-between sticky top-0 z-10">
+        <h3 class="font-serif text-lg font-semibold text-white">Assign Atomic Supervisor Task</h3>
+        <button type="button" onclick="closeModal('assignTaskModal')" class="text-slate-300 hover:text-white p-1">✕</button>
+      </div>
+      <form onsubmit="handleAssignTaskSubmit(event)" class="p-5 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Task Title *</label>
+          <input id="atTitleInput" type="text" required placeholder="e.g., Deep clean balcony glass &amp; polish brass fixtures" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Location / Villa *</label>
+            <input id="atLocationInput" type="text" required placeholder="e.g., Villa 130 / Pool Access 0102" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Assign To *</label>
+            <select id="atAssigneeInput" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy font-medium"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Priority</label>
+            <select id="atPriorityInput" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy">
+              <option value="Standard">Standard</option>
+              <option value="High">High</option>
+              <option value="VIP">VIP</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Target Time</label>
+            <input id="atDueTimeInput" type="time" value="14:00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Special Instructions</label>
+          <textarea id="atInstructionsInput" rows="2" placeholder="Detailed inspection or guest-readiness standards..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy"></textarea>
+        </div>
+
+        <!-- Optional Reference Photo -->
+        <div class="p-3.5 rounded-2xl bg-alabaster border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-navy">Reference Photo (Optional)</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="openCameraForAssignedRef()" class="px-2.5 py-1.5 rounded-xl bg-navy text-white text-[11px] font-semibold">Live Camera</button>
+              <label class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-navy text-[11px] font-semibold cursor-pointer">
+                Upload
+                <input type="file" accept="image/*" class="hidden" onchange="handleRefPhotoFile(event)" />
+              </label>
+            </div>
+          </div>
+          <div id="atRefPhotoPreviewWrap" class="hidden relative">
+            <img id="atRefPhotoPreview" src="" alt="Reference preview" class="w-full h-36 object-cover rounded-xl border border-slate-200" />
+            <button type="button" onclick="clearDraftRefPhoto()" class="absolute top-2 right-2 px-2 py-1 rounded-lg bg-crimsonOps text-white text-[10px] font-bold">Remove</button>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('assignTaskModal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-navy hover:bg-navy-light text-white text-xs font-semibold shadow-sm">Dispatch Atomic Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT EH CHECKLIST TASK ==================== -->
+  <div id="taskModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-navy-dark/70 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl shadow-2xl border border-champagne/40 w-full max-w-md overflow-hidden">
+      <div class="bg-navy px-5 py-4 border-b-2 border-champagne flex items-center justify-between">
+        <h3 id="taskModalTitle" class="font-serif text-lg font-semibold text-white">Add Checklist Task</h3>
+        <button type="button" onclick="closeModal('taskModal')" class="text-slate-300 hover:text-white p-1">✕</button>
+      </div>
+      <form onsubmit="handleTaskModalSubmit(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="ehTaskIdInput" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Checklist Scope</label>
+          <select id="ehTaskScopeInput" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy">
+            <option value="MORNING">Morning Shift (AM)</option>
+            <option value="WEEKLY">Weekly Audit</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Category *</label>
+          <input id="ehTaskCategoryInput" type="text" required placeholder="e.g., VIP &amp; Arrivals, Public Areas" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Task Description *</label>
+          <input id="ehTaskTitleInput" type="text" required placeholder="Enter operational task..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Priority</label>
+          <select id="ehTaskPriorityInput" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy">
+            <option value="Standard">Standard</option>
+            <option value="High">High</option>
+            <option value="VIP">VIP</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('taskModal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-navy text-white text-xs font-semibold">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD NEXT-DAY PLAN ==================== -->
+  <div id="planModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-navy-dark/70 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl shadow-2xl border border-champagne/40 w-full max-w-md overflow-hidden">
+      <div class="bg-navy px-5 py-4 border-b-2 border-champagne flex items-center justify-between">
+        <h3 class="font-serif text-lg font-semibold text-white">Add Next-Day Plan</h3>
+        <button type="button" onclick="closeModal('planModal')" class="text-slate-300 hover:text-white p-1">✕</button>
+      </div>
+      <form onsubmit="handlePlanModalSubmit(event)" class="p-5 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Plan Description *</label>
+          <input id="planTitleInput" type="text" required placeholder="e.g., Prepare Honeymoon setup for Villa 108" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+            <select id="planCategoryInput" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy">
+              <option value="VIP Preparation">VIP Preparation</option>
+              <option value="Deep Clean">Deep Clean</option>
+              <option value="Staffing &amp; Roster">Staffing &amp; Roster</option>
+              <option value="Inventory &amp; Linen">Inventory &amp; Linen</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Priority</label>
+            <select id="planPriorityInput" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy">
+              <option value="Standard">Standard</option>
+              <option value="High">High</option>
+              <option value="VIP">VIP</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Assignee</label>
+          <input id="planAssigneeInput" type="text" placeholder="e.g., Supervisor 1 / Room Attendant Team" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Notes</label>
+          <textarea id="planNotesInput" rows="2" placeholder="Special instructions for tomorrow..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('planModal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-navy text-white text-xs font-semibold">Add to Tomorrow</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: LIVE CAMERA (WATERMARKED PROOF) ==================== -->
+  <div id="cameraModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-navy-dark/90 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl shadow-2xl border border-champagne/40 w-full max-w-lg overflow-hidden">
+      <div class="bg-navy px-5 py-3.5 border-b-2 border-champagne flex items-center justify-between">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-widest text-champagne">Live Camera Only &bull; Watermarked</p>
+          <h3 id="cameraModalTitle" class="font-serif text-base font-semibold text-white">Capture Photo Proof</h3>
+        </div>
+        <button type="button" onclick="closeCameraModal()" class="text-slate-300 hover:text-white p-1">✕</button>
+      </div>
+      <div class="p-4 space-y-3 bg-navy-dark">
+        <div class="relative rounded-2xl overflow-hidden bg-black aspect-[4/3] flex items-center justify-center">
+          <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+          <p id="cameraFallbackMsg" class="hidden text-center text-xs text-slate-300 px-6"></p>
+        </div>
+        <canvas id="cameraCanvas" class="hidden"></canvas>
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" onclick="closeCameraModal()" class="px-4 py-2.5 rounded-xl bg-white/10 text-white text-xs font-semibold">Cancel</button>
+          <button type="button" id="cameraSnapBtn" onclick="captureWatermarkedPhoto()" class="flex-1 py-2.5 rounded-xl bg-champagne hover:bg-champagne-light text-navy font-bold text-xs shadow-md transition">
+            Capture &amp; Stamp Proof
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PHOTO LIGHTBOX (SIDE-BY-SIDE) ==================== -->
+  <div id="photoLightboxModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-navy-dark/85 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl shadow-2xl border border-champagne/40 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+      <div class="bg-navy px-5 py-3.5 border-b-2 border-champagne flex items-center justify-between">
+        <h3 id="lightboxTitle" class="font-serif text-base font-semibold text-white">Photo Evidence</h3>
+        <button type="button" onclick="closeModal('photoLightboxModal')" class="text-slate-300 hover:text-white p-1">✕</button>
+      </div>
+      <div id="lightboxBody" class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADMIN SETTINGS & BACKUP ==================== -->
+  <div id="accountSettingsModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-navy-dark/75 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl shadow-2xl border border-champagne/40 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div class="bg-navy px-5 py-4 border-b-2 border-champagne flex items-center justify-between sticky top-0 z-10">
+        <h3 class="font-serif text-lg font-semibold text-white">Suite Settings, Accounts &amp; Backup</h3>
+        <button type="button" onclick="closeModal('accountSettingsModal')" class="text-slate-300 hover:text-white p-1">✕</button>
+      </div>
+      <form onsubmit="handleSaveSettings(event)" class="p-5 space-y-5">
+        <div class="space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-champagne">Daily Auto-Refresh Schedule</h4>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Operational Day Reset Time</label>
+            <select id="settingsCutoffInput" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-alabaster text-sm text-navy font-medium">
+              <option value="0">12:00 AM (Midnight)</option>
+              <option value="4">4:00 AM</option>
+              <option value="5">5:00 AM (Default Hospitality)</option>
+              <option value="6">6:00 AM</option>
+            </select>
+            <p class="text-[11px] text-slate-500 mt-1">Automatically archives completed reports &amp; carries over Next-Day Plans + unresolved tasks.</p>
+          </div>
+        </div>
+
+        <div class="space-y-3 border-t border-slate-200 pt-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-champagne">Accounts &amp; 4-Digit PINs</h4>
+          <div id="settingsAccountsList" class="space-y-2.5"></div>
+        </div>
+
+        <div class="space-y-3 border-t border-slate-200 pt-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-champagne">Connected Apps Launchpad</h4>
+          <p class="text-[11px] text-slate-500">Paste your web URLs for PA Pulse, LIME Desk, and Hkeep. Choose whether each app opens in a new tab or embedded inside this suite.</p>
+          <div id="settingsConnectedAppsList" class="space-y-3"></div>
+        </div>
+
+        <div class="space-y-2.5 border-t border-slate-200 pt-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-champagne">JSON Backup &amp; Restore</h4>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="exportJsonBackup()" class="px-3.5 py-2 rounded-xl bg-alabaster border border-slate-300 text-xs font-semibold text-navy hover:bg-champagne-pale transition">
+              Download JSON Backup
+            </button>
+            <label class="px-3.5 py-2 rounded-xl bg-alabaster border border-slate-300 text-xs font-semibold text-navy hover:bg-champagne-pale cursor-pointer transition">
+              Restore JSON File
+              <input type="file" accept="application/json" class="hidden" onchange="importJsonBackup(event)" />
+            </label>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+          <button type="button" onclick="closeModal('accountSettingsModal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-navy text-white text-xs font-semibold">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRM END DAY & ARCHIVE ==================== -->
+  <div id="rolloverModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-navy-dark/75 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl shadow-2xl border border-champagne/40 w-full max-w-md overflow-hidden">
+      <div class="bg-navy px-5 py-4 border-b-2 border-champagne">
+        <h3 class="font-serif text-lg font-semibold text-white">End Operational Day &amp; Archive?</h3>
+      </div>
+      <div class="p-5 space-y-3 text-xs text-slate-600 leading-relaxed">
+        <p>This atomic rollover will:</p>
+        <ul class="list-disc pl-5 space-y-1">
+          <li>Archive today's <strong>EH Checklist</strong> &amp; active <strong>Supervisor Reports</strong> for PDF download.</li>
+          <li>Carry over all <strong>Next-Day Plans</strong> into the new Morning Shift.</li>
+          <li>Carry over unresolved (<em>Pending / In Progress</em>) <strong>Assigned Tasks</strong> and archive <em>Resolved</em> tasks.</li>
+          <li>Reset daily counters and checkboxes for the fresh shift.</li>
+        </ul>
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" onclick="closeModal('rolloverModal')" class="px-4 py-2.5 rounded-xl border border-slate-200 font-semibold text-slate-600">Cancel</button>
+          <button type="button" onclick="confirmManualRollover()" class="px-5 py-2.5 rounded-xl bg-champagne hover:bg-champagne-light text-navy font-bold">End Day &amp; Archive</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRM RESET SHIFT ==================== -->
+  <div id="resetModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-navy-dark/75 backdrop-blur-xs">
+    <div class="bg-white rounded-3xl shadow-2xl border border-champagne/40 w-full max-w-sm overflow-hidden">
+      <div class="bg-navy px-5 py-4 border-b-2 border-champagne">
+        <h3 class="font-serif text-lg font-semibold text-white">Reset Checklist Progress?</h3>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-slate-600">All checkmarks, timestamps, and flags in the current tab will be cleared. Your custom tasks will be preserved.</p>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('resetModal')" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
+          <button type="button" onclick="confirmResetShift()" class="px-4 py-2 rounded-xl bg-crimsonOps text-white text-xs font-semibold">Reset Now</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="no-print fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2.5 bg-navy text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg border border-champagne/40">
+    <svg class="w-4 h-4 text-champagne shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+    <span id="toastMessage">Saved</span>
+  </div>
+
+  <!-- Cross-Tab Live Notification Toast (Bottom-Right) -->
+  <div id="notifSyncToast" onclick="openNotificationDrawer()" class="no-print fixed bottom-20 lg:bottom-6 right-4 z-50 hidden max-w-xs cursor-pointer bg-navy text-white px-4 py-3 rounded-2xl shadow-xl border border-champagne/50 items-start gap-2.5">
+    <span class="w-2.5 h-2.5 rounded-full bg-crimsonOps mt-1 shrink-0 animate-pulse"></span>
+    <div class="min-w-0">
+      <p class="text-[10px] uppercase tracking-wider text-champagne font-bold">New Live Alert</p>
+      <p id="notifSyncToastText" class="text-xs font-medium text-white truncate"></p>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    'use strict';
+
+    // ==================== CONSTANTS & STANDARDS ====================
+    const STORAGE_KEY = 'LIME_HOUSEKEEPING_SUITE_V3';
+    const TARGET_VILLAS = 30;
+    const TARGET_TICKETS = 15;
+
+    const RA_CARTS = [
+      'RA Cart 1 (Villas 101-115)',
+      'RA Cart 2 (Villas 116-130)',
+      'RA Cart 3 (Pool Access 0101-0110)',
+      'RA Cart 4 (Pool Access 0111-0120)',
+      'RA Cart 5 (Suites & Loft Wing)',
+      'RA Cart 6 (Backup & Turndown)',
+    ];
+
+    const BOH_AREAS = [
+      'Main Linen Room',
+      'Floor Pantry 1 (North)',
+      'Floor Pantry 2 (South)',
+      'Chemical & Disinfectant Store',
+      'Lost & Found Cabinet',
+      'Uniform & Tailor Room',
+      'Laundry Receiving Bay',
+      'Garbage & Recycling Holding',
+      'Equipment & Vacuum Closet',
+      'Housekeeping Control Office',
+    ];
+
+    // ==================== DATE & FORMATTING HELPERS ====================
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function toDateKey(d) {
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    }
+
+    function parseDateKey(key) {
+      const parts = String(key || '').split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return new Date();
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    function addDays(dateObj, days) {
+      const d = new Date(dateObj.getTime());
+      d.setDate(d.getDate() + days);
+      return d;
+    }
+
+    function getOperationalDate(cutoffHour) {
+      const h = typeof cutoffHour === 'number' ? cutoffHour : 5;
+      const now = new Date();
+      if (now.getHours() < h) {
+        return addDays(now, -1);
+      }
+      return now;
+    }
+
+    function formatShortDate(d) {
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function formatLongDate(d) {
+      return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    }
+
+    function formatNowTime() {
+      return new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatNowStamp() {
+      const now = new Date();
+      return `${formatShortDate(now)} at ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function uid(prefix) {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    // ==================== DEFAULT SEED DATA ====================
+    function buildDefaultAccounts() {
+      return [
+        { id: 'admin', name: 'Executive Housekeeper', role: 'ADMIN', pin: '1234', initials: 'EH' },
+        { id: 'sup1', name: 'Supervisor 1', role: 'SUPERVISOR', pin: '1111', initials: 'S1' },
+        { id: 'sup2', name: 'Supervisor 2', role: 'SUPERVISOR', pin: '2222', initials: 'S2' },
+      ];
+    }
+
+    function buildDefaultConnectedApps() {
+      return [
+        {
+          id: 'pa-pulse',
+          name: 'PA Pulse',
+          subtitle: 'Public Area Inspections & Standards',
+          url: '',
+          openMode: 'newtab',
+          visibleToSupervisors: true,
+        },
+        {
+          id: 'lime-desk',
+          name: 'LIME Desk',
+          subtitle: 'Engineering & Guest Service Tickets',
+          url: '',
+          openMode: 'newtab',
+          visibleToSupervisors: true,
+        },
+        {
+          id: 'hkeep',
+          name: 'Hkeep',
+          subtitle: 'Room Status & Housekeeping PMS',
+          url: '',
+          openMode: 'newtab',
+          visibleToSupervisors: true,
+        },
+      ];
+    }
+
+    function buildDefaultTasks() {
+      return [
+        { id: 'eh1', scope: 'MORNING', category: 'Morning Briefing & Staffing', title: 'Conduct 8:00 AM housekeeping briefing & uniform grooming check', priority: 'High', done: true, completedAt: '08:05 AM', flagged: false, notes: '' },
+        { id: 'eh2', scope: 'MORNING', category: 'Morning Briefing & Staffing', title: 'Verify attendance roster & assign room sections for all attendants', priority: 'High', done: true, completedAt: '08:15 AM', flagged: false, notes: '' },
+        { id: 'eh3', scope: 'MORNING', category: 'VIP & Arrivals', title: 'Inspect VIP arrival villas & verify welcome amenities placement', priority: 'VIP', done: false, completedAt: null, flagged: true, notes: 'Villa 130 awaiting fresh floral arrangement from florist.' },
+        { id: 'eh4', scope: 'MORNING', category: 'VIP & Arrivals', title: 'Coordinate early check-in priorities with Front Office Manager', priority: 'VIP', done: false, completedAt: null, flagged: false, notes: '' },
+        { id: 'eh5', scope: 'MORNING', category: 'Public Areas & Pool', title: 'Walkthrough main lobby, reception restrooms & pool deck loungers', priority: 'Standard', done: true, completedAt: '09:10 AM', flagged: false, notes: '' },
+        { id: 'eh6', scope: 'MORNING', category: 'Public Areas & Pool', title: 'Audit fragrance diffusers & floral displays across guest corridors', priority: 'Standard', done: false, completedAt: null, flagged: false, notes: '' },
+        { id: 'eh7', scope: 'MORNING', category: 'Linen & Engineering', title: 'Review linen par levels & laundry turnaround schedule', priority: 'Standard', done: false, completedAt: null, flagged: false, notes: '' },
+        { id: 'eh8', scope: 'MORNING', category: 'Linen & Engineering', title: 'Follow up on pending LIME Desk preventive maintenance work orders', priority: 'High', done: false, completedAt: null, flagged: false, notes: '' },
+        { id: 'wk1', scope: 'WEEKLY', category: 'Deep Clean & Audits', title: 'Audit mattress rotation & pillow protector replacement log', priority: 'High', done: false, completedAt: null, flagged: false, notes: '' },
+        { id: 'wk2', scope: 'WEEKLY', category: 'Deep Clean & Audits', title: 'Inspect chemical dilution dispensers & SDS binder compliance', priority: 'High', done: true, completedAt: 'Yesterday', flagged: false, notes: '' },
+        { id: 'wk3', scope: 'WEEKLY', category: 'Inventory & Training', title: 'Monthly guest amenities & minibar glassware par inventory check', priority: 'Standard', done: false, completedAt: null, flagged: false, notes: '' },
+        { id: 'wk4', scope: 'WEEKLY', category: 'Inventory & Training', title: 'Review Lost & Found register & unclaimed valuables vault', priority: 'VIP', done: false, completedAt: null, flagged: false, notes: '' },
+      ];
+    }
+
+    function buildDefaultNextDayPlans() {
+      return [
+        { id: 'np1', title: 'Prepare Honeymoon turndown & petal bath setup for Villa 108', category: 'VIP Preparation', priority: 'VIP', assignee: 'Supervisor 1', notes: 'Arrival at 2:00 PM — coordinate with F&B for champagne.', prepared: true },
+        { id: 'np2', title: 'Deep clean grout & glass railings on Pool Access Wing 0101–0105', category: 'Deep Clean', priority: 'High', assignee: 'Supervisor 2', notes: 'Schedule during 10:00 AM–12:00 PM low occupancy window.', prepared: false },
+        { id: 'np3', title: 'Verify fresh bath towel & pool towel par stock before weekend rush', category: 'Inventory & Linen', priority: 'Standard', assignee: 'Linen Attendant', notes: 'Target 3.5 par on pool towels.', prepared: false },
+      ];
+    }
+
+    function buildDefaultCalendarEvents(opDate) {
+      const todayKey = toDateKey(opDate);
+      const tomorrowKey = toDateKey(addDays(opDate, 1));
+      const in2Key = toDateKey(addDays(opDate, 2));
+      const in4Key = toDateKey(addDays(opDate, 4));
+      return [
+        { id: 'ev1', dateKey: todayKey, title: 'VIP Group Arrival (4 Pool Villas)', type: 'VIP Arrival', time: '14:00', done: false },
+        { id: 'ev2', dateKey: tomorrowKey, title: 'Honeymoon Suite Setup — Villa 108', type: 'VIP Arrival', time: '13:00', done: false },
+        { id: 'ev3', dateKey: in2Key, title: 'Quarterly BOH Hygiene & Chemical Audit', type: 'Audit', time: '10:00', done: false },
+        { id: 'ev4', dateKey: in4Key, title: 'Pool Deck & Cabana Deep Wash', type: 'Deep Clean', time: '07:00', done: false },
+      ];
+    }
+
+    function buildEmptySupervisorShift(supId, dateKey) {
+      return {
+        supervisorId: supId,
+        dateKey: dateKey,
+        villasInspected: 0,
+        ticketsCompleted: 0,
+        raCarts: RA_CARTS.map((label, idx) => ({ id: `rc_${idx + 1}`, label, checked: false, photo: null, stampedAt: null })),
+        bohAreas: BOH_AREAS.map((label, idx) => ({ id: `boh_${idx + 1}`, label, checked: false, photo: null, stampedAt: null })),
+        notes: '',
+        milestonesNotified: {},
+        submittedAt: null,
+      };
+    }
+
+    function buildDefaultAssignedTasks(opDate) {
+      const stamp = formatNowStamp();
+      return [
+        {
+          id: 'TSK-1001',
+          title: 'Final VIP inspection & balcony brass polish',
+          location: 'Villa 130',
+          assigneeId: 'sup1',
+          priority: 'VIP',
+          dueTime: '13:30',
+          instructions: 'Check infinity pool edge cleanliness, chilled welcome towels, and streak-free sliding doors.',
+          status: 'PENDING',
+          carriedOver: false,
+          refPhoto: null,
+          proofPhoto: null,
+          remarks: '',
+          createdAt: stamp,
+          updatedAt: stamp,
+          createdDateKey: toDateKey(opDate),
+          auditLog: [
+            { at: stamp, actor: 'Executive Housekeeper', action: 'Task assigned to Supervisor 1 (Pending)' },
+          ],
+        },
+        {
+          id: 'TSK-1002',
+          title: 'Verify AC filter wash & bathroom grout touch-up',
+          location: 'Pool Access 0102',
+          assigneeId: 'sup2',
+          priority: 'High',
+          dueTime: '15:00',
+          instructions: 'Coordinate with Engineering if silicone resealing is required around shower glass.',
+          status: 'IN_PROGRESS',
+          carriedOver: false,
+          refPhoto: null,
+          proofPhoto: null,
+          remarks: 'Engineering cleared AC unit; room attendant completing bathroom detail.',
+          createdAt: stamp,
+          updatedAt: stamp,
+          createdDateKey: toDateKey(opDate),
+          auditLog: [
+            { at: stamp, actor: 'Executive Housekeeper', action: 'Task assigned to Supervisor 2 (Pending)' },
+            { at: stamp, actor: 'Supervisor 2', action: 'Status updated to In Progress' },
+          ],
+        },
+      ];
+    }
+
+    function buildDefaultArchives(opDate) {
+      const yKey = toDateKey(addDays(opDate, -1));
+      const yLabel = formatShortDate(addDays(opDate, -1));
+      return [
+        {
+          id: 'arc_eh_sample',
+          type: 'EH_DAILY',
+          dateKey: yKey,
+          dateLabel: yLabel,
+          archivedAt: `${yLabel} at 05:00 AM`,
+          completionPct: 92,
+          completedCount: 11,
+          totalCount: 12,
+          flaggedCount: 1,
+          flaggedItems: [{ title: 'Lobby south restroom exhaust fan noise', category: 'Public Areas', notes: 'Reported to LIME Desk #4412.' }],
+          resolvedAssignedTasks: [
+            { id: 'TSK-0998', title: 'VIP Fruit Basket & Linen Check', location: 'Villa 112', assigneeName: 'Supervisor 1', resolvedAt: `${yLabel} 02:15 PM` },
+          ],
+          tasksSnapshot: [
+            { category: 'Morning Briefing & Staffing', title: 'Conduct 8:00 AM housekeeping briefing', priority: 'High', done: true, completedAt: '08:05 AM', flagged: false, notes: '' },
+            { category: 'VIP & Arrivals', title: 'Inspect VIP arrival villas', priority: 'VIP', done: true, completedAt: '11:20 AM', flagged: false, notes: 'All 3 villas ready ahead of ETA.' },
+            { category: 'Public Areas & Pool', title: 'Walkthrough main lobby & restrooms', priority: 'Standard', done: true, completedAt: '09:30 AM', flagged: true, notes: 'Reported exhaust fan noise.' },
+          ],
+        },
+        {
+          id: 'arc_sup1_sample',
+          type: 'SUPERVISOR_EOD',
+          dateKey: yKey,
+          dateLabel: yLabel,
+          archivedAt: `${yLabel} at 06:15 PM`,
+          supervisorId: 'sup1',
+          supervisorName: 'Supervisor 1',
+          villasInspected: 28,
+          ticketsCompleted: 14,
+          raCartsDone: 6,
+          bohAreasDone: 9,
+          weightedScore: computeWeightedScore(28, 14, 6, 9),
+          notes: 'Smooth turnaround on Villas 101–128.',
+          photos: [],
+        },
+        {
+          id: 'arc_sup2_sample',
+          type: 'SUPERVISOR_EOD',
+          dateKey: yKey,
+          dateLabel: yLabel,
+          archivedAt: `${yLabel} at 06:20 PM`,
+          supervisorId: 'sup2',
+          supervisorName: 'Supervisor 2',
+          villasInspected: 26,
+          ticketsCompleted: 15,
+          raCartsDone: 5,
+          bohAreasDone: 10,
+          weightedScore: computeWeightedScore(26, 15, 5, 10),
+          notes: 'All LIME Desk tickets closed before 5:00 PM.',
+          photos: [],
+        },
+      ];
+    }
+
+    function buildDefaultNotifications() {
+      const nowIso = new Date().toISOString();
+      return [
+        {
+          id: 'ntf_welcome_1',
+          category: 'TASK',
+          priority: 'vip',
+          title: 'VIP Task Assigned: Villa 130',
+          message: 'TSK-1001 (Final VIP inspection & balcony brass polish) assigned to Supervisor 1.',
+          targetRoles: ['admin', 'sup1'],
+          targetView: 'ASSIGNED_TASKS',
+          createdAt: nowIso,
+          timeLabel: formatNowTime(),
+          readBy: [],
+          dismissedBy: [],
+        },
+        {
+          id: 'ntf_welcome_2',
+          category: 'ALERT',
+          priority: 'high',
+          title: 'Flagged EH Checklist Issue',
+          message: 'Villa 130 awaiting fresh floral arrangement from florist.',
+          targetRoles: ['admin'],
+          targetView: 'MORNING',
+          createdAt: nowIso,
+          timeLabel: formatNowTime(),
+          readBy: [],
+          dismissedBy: [],
+        },
+      ];
+    }
+
+    function computeWeightedScore(villas, tickets, cartsDone, bohDone) {
+      const vPct = Math.min(1, (villas || 0) / TARGET_VILLAS);
+      const tPct = Math.min(1, (tickets || 0) / TARGET_TICKETS);
+      const cPct = Math.min(1, (cartsDone || 0) / RA_CARTS.length);
+      const bPct = Math.min(1, (bohDone || 0) / BOH_AREAS.length);
+      return Math.round((vPct * 35 + tPct * 25 + cPct * 20 + bPct * 20) * 10) / 10;
+    }
+
+    // ==================== PERSISTENT & UI STATE ====================
+    let persistentState = {
+      stateRevision: 1,
+      lastCommittedAt: new Date().toISOString(),
+      nextTaskSeq: 1003,
+      accounts: [],
+      connectedApps: [],
+      cutoffHour: 5,
+      lastOperationalDateKey: '',
+      lastRolloverBanner: null,
+      tasks: [],
+      nextDayPlans: [],
+      calendarEvents: [],
+      supervisorShifts: {},
+      assignedTasks: [],
+      archives: [],
+      notifications: [],
+    };
+
+    const uiState = {
+      currentUserId: null,
+      selectedLoginAccountId: 'admin',
+      activeView: 'DASHBOARD',
+      checklistSearch: '',
+      checklistFilter: 'ALL',
+      assignedFilterAssignee: 'ALL',
+      assignedFilterStatus: 'ALL',
+      assignedFilterPriority: 'ALL',
+      expandedAuditIds: {},
+      selectedCalendarMonth: new Date().getMonth(),
+      selectedCalendarYear: new Date().getFullYear(),
+      selectedCalendarDateKey: toDateKey(new Date()),
+      activeSupervisorTabId: 'sup1',
+      leaderboardIncludeLive: true,
+      archiveFilter: 'ALL',
+      notifDrawerOpen: false,
+      notifFilter: 'ALL',
+      notifBroadcastOpen: false,
+      embeddedAppId: null,
+      draftRefPhoto: null,
+      cameraContext: null,
+      cameraStream: null,
+    };
+
+    // ==================== ATOMIC STATE ENGINE ====================
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function commitAtomicState(mutatorFn, options) {
+      const opts = options || {};
+      const draft = deepClone(persistentState);
+      mutatorFn(draft);
+      draft.stateRevision = (persistentState.stateRevision || 0) + 1;
+      draft.lastCommittedAt = new Date().toISOString();
+
+      try {
+        const serialized = JSON.stringify(draft);
+        localStorage.setItem(STORAGE_KEY, serialized);
+        persistentState = draft;
+      } catch (err) {
+        console.error('Atomic storage commit failed:', err);
+        showToast('Storage quota reached — consider archiving or exporting backup');
+        return false;
+      }
+
+      if (!opts.silent) {
+        renderApp();
+      }
+      return true;
+    }
+
+    function pushNotificationToDraft(draft, payload) {
+      if (!Array.isArray(draft.notifications)) draft.notifications = [];
+      draft.notifications.unshift({
+        id: uid('ntf'),
+        category: payload.category || 'SYSTEM',
+        priority: payload.priority || 'normal',
+        title: payload.title || 'Operations Update',
+        message: payload.message || '',
+        targetRoles: payload.targetRoles || ['admin', 'sup1', 'sup2'],
+        targetView: payload.targetView || 'DASHBOARD',
+        createdAt: new Date().toISOString(),
+        timeLabel: formatNowTime(),
+        readBy: [],
+        dismissedBy: [],
+      });
+      if (draft.notifications.length > 80) {
+        draft.notifications = draft.notifications.slice(0, 80);
+      }
+    }
+
+    function loadInitialState() {
+      const opDate = getOperationalDate(5);
+      const opKey = toDateKey(opDate);
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            const cutoff = typeof parsed.cutoffHour === 'number' ? parsed.cutoffHour : 5;
+            const curOpDate = getOperationalDate(cutoff);
+            const curOpKey = toDateKey(curOpDate);
+            persistentState = {
+              stateRevision: parsed.stateRevision || 1,
+              lastCommittedAt: parsed.lastCommittedAt || new Date().toISOString(),
+              nextTaskSeq: parsed.nextTaskSeq || 1003,
+              accounts: Array.isArray(parsed.accounts) && parsed.accounts.length ? parsed.accounts : buildDefaultAccounts(),
+              connectedApps: Array.isArray(parsed.connectedApps) && parsed.connectedApps.length ? parsed.connectedApps : buildDefaultConnectedApps(),
+              cutoffHour: cutoff,
+              lastOperationalDateKey: parsed.lastOperationalDateKey || curOpKey,
+              lastRolloverBanner: parsed.lastRolloverBanner || null,
+              tasks: Array.isArray(parsed.tasks) ? parsed.tasks : buildDefaultTasks(),
+              nextDayPlans: Array.isArray(parsed.nextDayPlans) ? parsed.nextDayPlans : buildDefaultNextDayPlans(),
+              calendarEvents: Array.isArray(parsed.calendarEvents) ? parsed.calendarEvents : buildDefaultCalendarEvents(curOpDate),
+              supervisorShifts: parsed.supervisorShifts && typeof parsed.supervisorShifts === 'object' ? parsed.supervisorShifts : {
+                sup1: buildEmptySupervisorShift('sup1', curOpKey),
+                sup2: buildEmptySupervisorShift('sup2', curOpKey),
+              },
+              assignedTasks: Array.isArray(parsed.assignedTasks) ? parsed.assignedTasks : buildDefaultAssignedTasks(curOpDate),
+              archives: Array.isArray(parsed.archives) ? parsed.archives : buildDefaultArchives(curOpDate),
+              notifications: Array.isArray(parsed.notifications) ? parsed.notifications : buildDefaultNotifications(),
+            };
+            checkAndRunAutoRollover();
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Resetting state after read error:', err);
+      }
+
+      persistentState = {
+        stateRevision: 1,
+        lastCommittedAt: new Date().toISOString(),
+        nextTaskSeq: 1003,
+        accounts: buildDefaultAccounts(),
+        connectedApps: buildDefaultConnectedApps(),
+        cutoffHour: 5,
+        lastOperationalDateKey: opKey,
+        lastRolloverBanner: null,
+        tasks: buildDefaultTasks(),
+        nextDayPlans: buildDefaultNextDayPlans(),
+        calendarEvents: buildDefaultCalendarEvents(opDate),
+        supervisorShifts: {
+          sup1: buildEmptySupervisorShift('sup1', opKey),
+          sup2: buildEmptySupervisorShift('sup2', opKey),
+        },
+        assignedTasks: buildDefaultAssignedTasks(opDate),
+        archives: buildDefaultArchives(opDate),
+        notifications: buildDefaultNotifications(),
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(persistentState));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // ==================== AUTOMATIC DAILY ROLLOVER & CARRY-OVER ====================
+    function executeAtomicRollover(draft, fromDateKey, toDateKeyStr) {
+      const fromDate = parseDateKey(fromDateKey);
+      const fromLabel = formatShortDate(fromDate);
+
+      // 1. Archive EH Morning Checklist
+      const morningTasks = draft.tasks.filter((t) => t.scope === 'MORNING');
+      const doneCount = morningTasks.filter((t) => t.done).length;
+      const totalCount = morningTasks.length;
+      const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+      const flaggedItems = morningTasks
+        .filter((t) => t.flagged)
+        .map((t) => ({ title: t.title, category: t.category, notes: t.notes || 'No remarks.' }));
+
+      // Archive resolved assigned tasks & carry over open assigned tasks
+      const resolvedTasks = [];
+      const carriedTasks = [];
+      (draft.assignedTasks || []).forEach((tsk) => {
+        const assignee = draft.accounts.find((a) => a.id === tsk.assigneeId);
+        if (tsk.status === 'RESOLVED') {
+          resolvedTasks.push({
+            id: tsk.id,
+            title: tsk.title,
+            location: tsk.location,
+            assigneeName: assignee ? assignee.name : tsk.assigneeId,
+            resolvedAt: tsk.updatedAt,
+          });
+        } else {
+          tsk.carriedOver = true;
+          carriedTasks.push(tsk);
+        }
+      });
+
+      const ehArchiveId = uid('arc_eh');
+      draft.archives.unshift({
+        id: ehArchiveId,
+        type: 'EH_DAILY',
+        dateKey: fromDateKey,
+        dateLabel: fromLabel,
+        archivedAt: formatNowStamp(),
+        completionPct: pct,
+        completedCount: doneCount,
+        totalCount: totalCount,
+        flaggedCount: flaggedItems.length,
+        flaggedItems,
+        resolvedAssignedTasks: resolvedTasks,
+        tasksSnapshot: deepClone(morningTasks),
+      });
+
+      // 2. Archive active Supervisor shifts that have activity
+      ['sup1', 'sup2'].forEach((supId) => {
+        const shift = draft.supervisorShifts[supId];
+        if (!shift) return;
+        const cartsDone = shift.raCarts.filter((c) => c.checked).length;
+        const bohDone = shift.bohAreas.filter((b) => b.checked).length;
+        const hasActivity = shift.villasInspected > 0 || shift.ticketsCompleted > 0 || cartsDone > 0 || bohDone > 0;
+        if (hasActivity) {
+          const acc = draft.accounts.find((a) => a.id === supId);
+          const photos = [];
+          shift.raCarts.forEach((c) => {
+            if (c.photo) photos.push({ label: c.label, dataUrl: c.photo, stampedAt: c.stampedAt });
+          });
+          shift.bohAreas.forEach((b) => {
+            if (b.photo) photos.push({ label: b.label, dataUrl: b.photo, stampedAt: b.stampedAt });
+          });
+          draft.archives.unshift({
+            id: uid(`arc_${supId}`),
+            type: 'SUPERVISOR_EOD',
+            dateKey: fromDateKey,
+            dateLabel: fromLabel,
+            archivedAt: formatNowStamp(),
+            supervisorId: supId,
+            supervisorName: acc ? acc.name : supId,
+            villasInspected: shift.villasInspected,
+            ticketsCompleted: shift.ticketsCompleted,
+            raCartsDone: cartsDone,
+            bohAreasDone: bohDone,
+            weightedScore: computeWeightedScore(shift.villasInspected, shift.ticketsCompleted, cartsDone, bohDone),
+            notes: shift.notes || '',
+            photos,
+          });
+        }
+        draft.supervisorShifts[supId] = buildEmptySupervisorShift(supId, toDateKeyStr);
+      });
+
+      // 3. Reset recurring Morning tasks, remove previous carried-over plans, inject Next-Day Plans
+      const recurringTasks = draft.tasks
+        .filter((t) => !(t.scope === 'MORNING' && t.category === 'Carried Over Plans'))
+        .map((t) => {
+          if (t.scope === 'MORNING') {
+            return Object.assign({}, t, { done: false, completedAt: null, flagged: false, notes: '' });
+          }
+          return t;
+        });
+
+      const plansToCarry = (draft.nextDayPlans || []).map((p) => ({
+        id: uid('eh_carry'),
+        scope: 'MORNING',
+        category: 'Carried Over Plans',
+        title: `${p.title}${p.assignee ? ` (${p.assignee})` : ''}`,
+        priority: p.priority || 'Standard',
+        done: false,
+        completedAt: null,
+        flagged: false,
+        notes: p.notes || '',
+      }));
+
+      draft.tasks = plansToCarry.concat(recurringTasks);
+      draft.nextDayPlans = [];
+      draft.assignedTasks = carriedTasks;
+      draft.lastOperationalDateKey = toDateKeyStr;
+      draft.lastRolloverBanner = {
+        archiveId: ehArchiveId,
+        dateLabel: fromLabel,
+        carriedPlansCount: plansToCarry.length,
+        carriedTasksCount: carriedTasks.length,
+      };
+
+      pushNotificationToDraft(draft, {
+        category: 'SYSTEM',
+        priority: 'normal',
+        title: `Daily Rollover Completed (${fromLabel})`,
+        message: `${plansToCarry.length} Next-Day Plan(s) carried to Morning Shift; ${carriedTasks.length} open task(s) carried over.`,
+        targetRoles: ['admin', 'sup1', 'sup2'],
+        targetView: 'ARCHIVES',
+      });
+    }
+
+    function checkAndRunAutoRollover() {
+      const opDate = getOperationalDate(persistentState.cutoffHour);
+      const opKey = toDateKey(opDate);
+      if (persistentState.lastOperationalDateKey && persistentState.lastOperationalDateKey < opKey) {
+        commitAtomicState((draft) => {
+          executeAtomicRollover(draft, draft.lastOperationalDateKey, opKey);
+        }, { silent: true });
+      }
+    }
+
+    function confirmManualRollover() {
+      closeModal('rolloverModal');
+      const curKey = persistentState.lastOperationalDateKey || toDateKey(getOperationalDate(persistentState.cutoffHour));
+      const nextKey = toDateKey(addDays(parseDateKey(curKey), 1));
+      commitAtomicState((draft) => {
+        executeAtomicRollover(draft, curKey, nextKey);
+      });
+      showToast('Operational day archived & rolled over');
+    }
+
+    function dismissRolloverBanner() {
+      commitAtomicState((draft) => {
+        draft.lastRolloverBanner = null;
+      });
+    }
+
+    // ==================== AUTH & ROLE MANAGEMENT ====================
+    function getCurrentUser() {
+      return (
+        persistentState.accounts.find((a) => a.id === uiState.currentUserId) ||
+        persistentState.accounts[0]
+      );
+    }
+
+    function getAccountById(id) {
+      return persistentState.accounts.find((a) => a.id === id);
+    }
+
+    function openLoginOverlay() {
+      document.getElementById('loginOverlay').classList.remove('hidden');
+      document.getElementById('loginPinInput').value = '';
+      document.getElementById('loginErrorMsg').classList.add('hidden');
+      renderLoginAccounts();
+    }
+
+    function selectLoginAccount(accountId) {
+      uiState.selectedLoginAccountId = accountId;
+      document.getElementById('loginErrorMsg').classList.add('hidden');
+      renderLoginAccounts();
+      document.getElementById('loginPinInput').focus();
+    }
+
+    function renderLoginAccounts() {
+      const grid = document.getElementById('loginAccountGrid');
+      grid.innerHTML = persistentState.accounts
+        .map((acc) => {
+          const active = acc.id === uiState.selectedLoginAccountId;
+          return `
+            <button type="button" onclick="selectLoginAccount('${acc.id}')" class="w-full p-3 rounded-2xl border text-left flex items-center justify-between transition ${
+              active ? 'bg-navy text-white border-champagne shadow-md' : 'bg-alabaster text-navy border-slate-200 hover:border-champagne'
+            }">
+              <div class="flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl font-bold text-xs flex items-center justify-center ${
+                  active ? 'bg-champagne text-navy' : 'bg-navy text-white'
+                }">${escapeHtml(acc.initials)}</span>
+                <div>
+                  <p class="text-sm font-semibold">${escapeHtml(acc.name)}</p>
+                  <p class="text-[10px] uppercase tracking-wider ${active ? 'text-champagne' : 'text-slate-500'}">${acc.role === 'ADMIN' ? 'Executive Admin' : 'Housekeeping Supervisor'}</p>
+                </div>
+              </div>
+              <span class="text-xs font-bold ${active ? 'text-champagne' : 'text-slate-300'}">${active ? '●' : '○'}</span>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const pin = document.getElementById('loginPinInput').value.trim();
+      const acc = persistentState.accounts.find((a) => a.id === uiState.selectedLoginAccountId);
+      const errEl = document.getElementById('loginErrorMsg');
+
+      if (!acc || acc.pin !== pin) {
+        errEl.textContent = 'Incorrect 4-digit PIN. Please try again.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      uiState.currentUserId = acc.id;
+      if (acc.role === 'SUPERVISOR') {
+        uiState.activeView = 'SUPERVISOR';
+        uiState.activeSupervisorTabId = acc.id;
+      } else {
+        uiState.activeView = 'DASHBOARD';
+      }
+
+      document.getElementById('loginOverlay').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      renderApp();
+      showToast(`Signed in as ${acc.name}`);
+    }
+
+    // ==================== NAVIGATION & SHELL RENDERING ====================
+    function getNavItemsForRole(role) {
+      const all = [
+        { id: 'DASHBOARD', label: 'Executive Dashboard', short: 'Dashboard', roles: ['ADMIN'], icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />' },
+        { id: 'ASSIGNED_TASKS', label: 'Assigned Tasks', short: 'Tasks', roles: ['ADMIN', 'SUPERVISOR'], icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />' },
+        { id: 'MORNING', label: 'Morning Shift (AM)', short: 'Morning', roles: ['ADMIN'], icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />' },
+        { id: 'NEXT_DAY', label: 'Next-Day Plans', short: 'Plans', roles: ['ADMIN'], icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />' },
+        { id: 'CALENDAR', label: 'Ops Calendar', short: 'Calendar', roles: ['ADMIN'], icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />' },
+        { id: 'WEEKLY', label: 'Weekly Audit', short: 'Weekly', roles: ['ADMIN'], icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />' },
+        { id: 'SUPERVISOR', label: 'Supervisor Report', short: 'Report', roles: ['ADMIN', 'SUPERVISOR'], icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />' },
+        { id: 'LEADERBOARD', label: 'Leaderboard', short: 'Rankings', roles: ['ADMIN', 'SUPERVISOR'], icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />' },
+        { id: 'ARCHIVES', label: 'PDF Archives', short: 'Archives', roles: ['ADMIN', 'SUPERVISOR'], icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />' },
+        { id: 'CONNECTED_APPS', label: 'Connected Apps', short: 'Apps', roles: ['ADMIN', 'SUPERVISOR'], icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />' },
+      ];
+      return all.filter((i) => i.roles.includes(role));
+    }
+
+    function setActiveView(viewId) {
+      uiState.activeView = viewId;
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function getOpenAssignedTaskCountForUser(user) {
+      return (persistentState.assignedTasks || []).filter((t) => {
+        if (t.status === 'RESOLVED') return false;
+        return user.role === 'ADMIN' ? true : t.assigneeId === user.id;
+      }).length;
+    }
+
+    function renderApp() {
+      if (!uiState.currentUserId) return;
+      const user = getCurrentUser();
+      const navItems = getNavItemsForRole(user.role);
+      if (!navItems.some((n) => n.id === uiState.activeView)) {
+        uiState.activeView = navItems[0].id;
+      }
+
+      // Sidebar user info
+      document.getElementById('sidebarUserAvatar').textContent = user.initials;
+      document.getElementById('sidebarUserName').textContent = user.name;
+      document.getElementById('sidebarUserRole').textContent = user.role === 'ADMIN' ? 'Executive Admin' : 'Supervisor';
+
+      const settingsBtn = document.getElementById('sidebarSettingsBtn');
+      const switchBtn = document.getElementById('sidebarSwitchUserBtn');
+      const mobileSettingsBtn = document.getElementById('mobileSettingsBtn');
+      if (user.role === 'ADMIN') {
+        settingsBtn.classList.remove('hidden');
+        switchBtn.classList.remove('col-span-2');
+        mobileSettingsBtn.classList.remove('hidden');
+      } else {
+        settingsBtn.classList.add('hidden');
+        switchBtn.classList.add('col-span-2');
+        mobileSettingsBtn.classList.add('hidden');
+      }
+
+      const openTaskCount = getOpenAssignedTaskCountForUser(user);
+
+      // Desktop Sidebar
+      document.getElementById('desktopSidebarNav').innerHTML = navItems
+        .map((item) => {
+          const active = item.id === uiState.activeView;
+          const badge = item.id === 'ASSIGNED_TASKS' && openTaskCount > 0
+            ? `<span class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold ${active ? 'bg-navy text-champagne' : 'bg-crimsonOps text-white'}">${openTaskCount}</span>`
+            : '';
+          return `
+            <button type="button" onclick="setActiveView('${item.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+              active ? 'bg-champagne text-navy shadow-sm' : 'text-slate-300 hover:bg-white/10 hover:text-white'
+            }">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">${item.icon}</svg>
+              <span class="truncate">${item.label}</span>
+              ${badge}
+            </button>
+          `;
+        })
+        .join('');
+
+      // Mobile Bottom Nav
+      document.getElementById('mobileBottomNav').innerHTML = navItems
+        .map((item) => {
+          const active = item.id === uiState.activeView;
+          const badge = item.id === 'ASSIGNED_TASKS' && openTaskCount > 0
+            ? `<span class="absolute -top-0.5 right-1 min-w-[14px] h-[14px] px-1 rounded-full bg-crimsonOps text-white text-[9px] font-bold flex items-center justify-center">${openTaskCount}</span>`
+            : '';
+          return `
+            <button type="button" onclick="setActiveView('${item.id}')" class="relative flex flex-col items-center justify-center px-2.5 py-1.5 rounded-xl min-w-[58px] transition ${
+              active ? 'bg-champagne text-navy font-bold' : 'text-slate-300'
+            }">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">${item.icon}</svg>
+              <span class="text-[10px] mt-0.5 leading-none">${item.short}</span>
+              ${badge}
+            </button>
+          `;
+        })
+        .join('');
+
+      const activeMeta = navItems.find((n) => n.id === uiState.activeView);
+      document.getElementById('headerPageTitle').textContent = activeMeta ? activeMeta.label : 'Housekeeping Suite';
+
+      updateNotificationBellBadge();
+
+      const main = document.getElementById('mainContainer');
+      if (uiState.activeView === 'DASHBOARD') main.innerHTML = renderDashboardView();
+      else if (uiState.activeView === 'ASSIGNED_TASKS') main.innerHTML = renderAssignedTasksView();
+      else if (uiState.activeView === 'MORNING') main.innerHTML = renderChecklistView('MORNING');
+      else if (uiState.activeView === 'WEEKLY') main.innerHTML = renderChecklistView('WEEKLY');
+      else if (uiState.activeView === 'NEXT_DAY') main.innerHTML = renderNextDayPlansView();
+      else if (uiState.activeView === 'CALENDAR') main.innerHTML = renderCalendarView();
+      else if (uiState.activeView === 'SUPERVISOR') main.innerHTML = renderSupervisorReportView();
+      else if (uiState.activeView === 'LEADERBOARD') main.innerHTML = renderLeaderboardView();
+      else if (uiState.activeView === 'ARCHIVES') main.innerHTML = renderArchivesView();
+      else if (uiState.activeView === 'CONNECTED_APPS') main.innerHTML = renderConnectedAppsView();
+
+      if (uiState.notifDrawerOpen) {
+        renderNotificationDrawer();
+      }
+    }
+
+    // ==================== 1. EXECUTIVE DASHBOARD VIEW ====================
+    function renderDashboardView() {
+      const morning = persistentState.tasks.filter((t) => t.scope === 'MORNING');
+      const done = morning.filter((t) => t.done).length;
+      const total = morning.length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      const flagged = morning.filter((t) => t.flagged);
+
+      const openAssigned = persistentState.assignedTasks.filter((t) => t.status !== 'RESOLVED');
+      const sup1Shift = persistentState.supervisorShifts.sup1 || buildEmptySupervisorShift('sup1', persistentState.lastOperationalDateKey);
+      const sup2Shift = persistentState.supervisorShifts.sup2 || buildEmptySupervisorShift('sup2', persistentState.lastOperationalDateKey);
+      const totalVillas = (sup1Shift.villasInspected || 0) + (sup2Shift.villasInspected || 0);
+      const totalTickets = (sup1Shift.ticketsCompleted || 0) + (sup2Shift.ticketsCompleted || 0);
+
+      const radius = 26;
+      const circumference = 2 * Math.PI * radius;
+      const dashOffset = circumference - (pct / 100) * circumference;
+      const cutoffLabel = persistentState.cutoffHour === 0 ? '12:00 AM' : `${persistentState.cutoffHour}:00 AM`;
+
+      const banner = persistentState.lastRolloverBanner;
+
+      return `
+        <div class="space-y-5">
+          <!-- Greeting & Operational Day Header -->
+          <div class="bg-navy text-white rounded-3xl p-5 sm:p-6 border border-champagne/40 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-champagne/20 text-champagne text-[10px] font-bold uppercase tracking-wider">Operational Day: ${escapeHtml(formatShortDate(parseDateKey(persistentState.lastOperationalDateKey)))}</span>
+                <button type="button" onclick="openAccountSettingsModal()" class="px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 text-[10px] font-semibold transition">Auto-Refresh: ${cutoffLabel}</button>
+              </div>
+              <h2 class="font-serif text-2xl sm:text-3xl font-bold mt-2">Good Day, ${escapeHtml(getCurrentUser().name)}</h2>
+              <p class="text-xs text-slate-300 mt-1">Unified control center for LIME Resort Bohol Housekeeping Operations.</p>
+            </div>
+            <div class="flex flex-wrap gap-2 shrink-0">
+              <button type="button" onclick="downloadCurrentDayEhPdf()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition">Today's PDF</button>
+              <button type="button" onclick="openModal('rolloverModal')" class="px-3.5 py-2 rounded-xl bg-champagne hover:bg-champagne-light text-navy text-xs font-bold shadow-xs transition">End Day &amp; Archive</button>
+            </div>
+          </div>
+
+          ${
+            banner
+              ? `
+                <div class="bg-champagne-pale border border-champagne rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div class="text-xs text-navy">
+                    <span class="font-bold">Daily Rollover Complete (${escapeHtml(banner.dateLabel)}):</span>
+                    ${banner.carriedPlansCount} Next-Day Plan(s) moved to Morning Shift &bull; ${banner.carriedTasksCount} open task(s) carried over.
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="downloadArchivePdf('${banner.archiveId}')" class="px-3 py-1.5 rounded-xl bg-navy text-white text-[11px] font-semibold">Download Yesterday's PDF</button>
+                    <button type="button" onclick="dismissRolloverBanner()" class="text-xs text-slate-500 hover:text-navy px-1.5">✕</button>
+                  </div>
+                </div>
+              `
+              : ''
+          }
+
+          <!-- Top KPI Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <button type="button" onclick="setActiveView('MORNING')" class="bg-white rounded-2xl p-4 border border-slate-200 hover:border-champagne shadow-xs text-left flex items-center gap-4 transition">
+              <svg class="w-16 h-16 shrink-0 -rotate-90" viewBox="0 0 64 64">
+                <circle cx="32" cy="32" r="${radius}" fill="none" stroke="#E2E8F0" stroke-width="6"></circle>
+                <circle cx="32" cy="32" r="${radius}" fill="none" stroke="#1E7E5B" stroke-width="6" stroke-linecap="round" stroke-dasharray="${circumference}" stroke-dashoffset="${dashOffset}"></circle>
+              </svg>
+              <div>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">EH Morning Shift</p>
+                <p class="font-serif text-2xl font-bold text-navy">${pct}%</p>
+                <p class="text-[11px] text-slate-500">${done} of ${total} tasks done</p>
+              </div>
+            </button>
+
+            <button type="button" onclick="setActiveView('ASSIGNED_TASKS')" class="bg-white rounded-2xl p-4 border border-slate-200 hover:border-champagne shadow-xs text-left transition">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Open Assigned Tasks</p>
+              <p class="font-serif text-3xl font-bold text-navy mt-1">${openAssigned.length}</p>
+              <p class="text-[11px] text-slate-500 mt-1">${persistentState.assignedTasks.filter((t) => t.status === 'RESOLVED').length} resolved today</p>
+            </button>
+
+            <button type="button" onclick="jumpToFlaggedIssues()" class="bg-white rounded-2xl p-4 border ${flagged.length ? 'border-crimsonOps/40 bg-red-50/30' : 'border-slate-200'} hover:border-crimsonOps shadow-xs text-left transition">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-crimsonOps">Flagged EH Issues</p>
+              <p class="font-serif text-3xl font-bold text-crimsonOps mt-1">${flagged.length}</p>
+              <p class="text-[11px] text-slate-500 mt-1">${flagged.length ? 'Tap to review & resolve' : 'All areas clear'}</p>
+            </button>
+
+            <button type="button" onclick="setActiveView('SUPERVISOR')" class="bg-white rounded-2xl p-4 border border-slate-200 hover:border-champagne shadow-xs text-left transition">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Combined Sup Output</p>
+              <p class="font-serif text-2xl font-bold text-navy mt-1">${totalVillas} <span class="text-xs font-sans font-normal text-slate-400">/ 60 Villas</span></p>
+              <p class="text-xs font-semibold text-emeraldOps mt-1">${totalTickets} / 30 LIME Desk Tickets</p>
+            </button>
+          </div>
+
+          <!-- Quick Action Strip -->
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="openAssignTaskModal()" class="px-4 py-2.5 rounded-xl bg-navy hover:bg-navy-light text-white text-xs font-semibold shadow-xs transition">+ Assign Supervisor Task</button>
+            <button type="button" onclick="openTaskModal()" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-champagne text-navy text-xs font-semibold transition">+ Add EH Checklist Task</button>
+            <button type="button" onclick="openModal('planModal')" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-champagne text-navy text-xs font-semibold transition">+ Add Next-Day Plan</button>
+          </div>
+
+          <!-- Connected Apps Quick Launchpad -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-wider text-champagne">External Launchpad</p>
+                <h3 class="font-serif text-base font-bold text-navy">Connected Resort Apps</h3>
+              </div>
+              <button type="button" onclick="openAccountSettingsModal()" class="text-xs font-semibold text-navy hover:text-champagne transition">Configure URLs &rarr;</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              ${(persistentState.connectedApps || [])
+                .map((app) => {
+                  const isConfigured = !!(app.url && app.url.trim());
+                  return `
+                    <button type="button" onclick="launchConnectedApp('${app.id}')" class="p-3.5 rounded-xl border text-left transition flex items-center justify-between gap-2 ${
+                      isConfigured ? 'bg-alabaster border-slate-200 hover:border-champagne' : 'bg-slate-50 border-dashed border-slate-300 hover:border-champagne'
+                    }">
+                      <div class="min-w-0">
+                        <p class="text-xs font-bold text-navy truncate">${escapeHtml(app.name)}</p>
+                        <p class="text-[10px] text-slate-500 truncate">${escapeHtml(app.subtitle)}</p>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        isConfigured ? 'bg-emeraldOps/15 text-emeraldOps' : 'bg-champagne-pale text-navy'
+                      }">${isConfigured ? (app.openMode === 'embed' ? 'Open' : 'Launch ↗') : 'Set URL'}</span>
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+
+          <!-- Live Supervisor Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${['sup1', 'sup2']
+              .map((supId) => {
+                const acc = getAccountById(supId);
+                const sh = persistentState.supervisorShifts[supId] || buildEmptySupervisorShift(supId, persistentState.lastOperationalDateKey);
+                const cartsDone = sh.raCarts.filter((c) => c.checked).length;
+                const bohDone = sh.bohAreas.filter((b) => b.checked).length;
+                const score = computeWeightedScore(sh.villasInspected, sh.ticketsCompleted, cartsDone, bohDone);
+                return `
+                  <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3">
+                    <div class="flex items-center justify-between">
+                      <div>
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-champagne">Live Shift Tracker</p>
+                        <h3 class="font-serif text-lg font-bold text-navy">${escapeHtml(acc ? acc.name : supId)}</h3>
+                      </div>
+                      <span class="px-3 py-1 rounded-full bg-navy text-champagne text-xs font-bold">${score}% Score</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5 text-xs">
+                      <div class="p-2.5 rounded-xl bg-alabaster border border-slate-100">
+                        <p class="text-[10px] text-slate-500">Inspected Villas</p>
+                        <p class="font-bold text-navy text-sm">${sh.villasInspected} / ${TARGET_VILLAS}</p>
+                      </div>
+                      <div class="p-2.5 rounded-xl bg-alabaster border border-slate-100">
+                        <p class="text-[10px] text-slate-500">LIME Desk Tickets</p>
+                        <p class="font-bold text-navy text-sm">${sh.ticketsCompleted} / ${TARGET_TICKETS}</p>
+                      </div>
+                      <div class="p-2.5 rounded-xl bg-alabaster border border-slate-100">
+                        <p class="text-[10px] text-slate-500">RA Carts Verified</p>
+                        <p class="font-bold text-navy text-sm">${cartsDone} / ${RA_CARTS.length}</p>
+                      </div>
+                      <div class="p-2.5 rounded-xl bg-alabaster border border-slate-100">
+                        <p class="text-[10px] text-slate-500">BOH Areas Verified</p>
+                        <p class="font-bold text-navy text-sm">${bohDone} / ${BOH_AREAS.length}</p>
+                      </div>
+                    </div>
+                    <button type="button" onclick="inspectSupervisorReport('${supId}')" class="w-full py-2 rounded-xl bg-alabaster hover:bg-champagne-pale text-navy text-xs font-semibold border border-slate-200 transition">
+                      Inspect Live Report &rarr;
+                    </button>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <!-- Flagged Issues & Tomorrow's Snapshot -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-serif text-base font-bold text-navy">Active Flagged Issues</h3>
+                <span class="text-xs font-semibold text-crimsonOps">${flagged.length} active</span>
+              </div>
+              ${
+                flagged.length === 0
+                  ? '<p class="text-xs text-slate-400 py-4 text-center">No flagged issues right now. Operations are running smoothly.</p>'
+                  : flagged
+                      .map(
+                        (f) => `
+                        <div class="p-3 rounded-xl bg-red-50/60 border border-crimsonOps/25 flex items-start justify-between gap-2">
+                          <div class="min-w-0">
+                            <p class="text-xs font-bold text-navy">${escapeHtml(f.title)}</p>
+                            <p class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(f.notes || 'Flagged without remarks.')}</p>
+                          </div>
+                          <button type="button" onclick="toggleTaskFlag('${f.id}')" class="px-2.5 py-1 rounded-lg bg-white border border-crimsonOps/30 text-crimsonOps text-[10px] font-bold shrink-0">Resolve</button>
+                        </div>
+                      `
+                      )
+                      .join('')
+              }
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-serif text-base font-bold text-navy">Tomorrow's Snapshot (${persistentState.nextDayPlans.length})</h3>
+                <button type="button" onclick="setActiveView('NEXT_DAY')" class="text-xs font-semibold text-navy hover:text-champagne">Manage &rarr;</button>
+              </div>
+              ${
+                persistentState.nextDayPlans.length === 0
+                  ? '<p class="text-xs text-slate-400 py-4 text-center">No Next-Day Plans scheduled yet.</p>'
+                  : persistentState.nextDayPlans
+                      .slice(0, 4)
+                      .map(
+                        (p) => `
+                        <div class="p-3 rounded-xl bg-alabaster border border-slate-200/80 flex items-center justify-between gap-2">
+                          <div class="min-w-0">
+                            <p class="text-xs font-semibold text-navy truncate">${escapeHtml(p.title)}</p>
+                            <p class="text-[10px] text-slate-500">${escapeHtml(p.category)} &bull; ${escapeHtml(p.assignee || 'Unassigned')}</p>
+                          </div>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${p.prepared ? 'bg-emeraldOps/15 text-emeraldOps' : 'bg-champagne-pale text-navy'}">${p.prepared ? 'Ready' : 'Planned'}</span>
+                        </div>
+                      `
+                      )
+                      .join('')
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function jumpToFlaggedIssues() {
+      uiState.checklistFilter = 'FLAGGED';
+      setActiveView('MORNING');
+    }
+
+    function inspectSupervisorReport(supId) {
+      uiState.activeSupervisorTabId = supId;
+      setActiveView('SUPERVISOR');
+    }
+
+    // ==================== 2. ATOMIC ASSIGNED TASKS MODULE ====================
+    function renderAssignedTasksView() {
+      const user = getCurrentUser();
+      const isAdmin = user.role === 'ADMIN';
+      let list = persistentState.assignedTasks || [];
+
+      if (!isAdmin) {
+        list = list.filter((t) => t.assigneeId === user.id);
+      } else if (uiState.assignedFilterAssignee !== 'ALL') {
+        list = list.filter((t) => t.assigneeId === uiState.assignedFilterAssignee);
+      }
+
+      if (uiState.assignedFilterStatus !== 'ALL') {
+        list = list.filter((t) => t.status === uiState.assignedFilterStatus);
+      }
+      if (uiState.assignedFilterPriority !== 'ALL') {
+        list = list.filter((t) => t.priority === uiState.assignedFilterPriority);
+      }
+
+      const supAccounts = persistentState.accounts.filter((a) => a.role === 'SUPERVISOR');
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif text-2xl font-bold text-navy">Atomic Supervisor Tasks</h2>
+              <p class="text-xs text-slate-500">Live task dispatch, one-tap status updates, watermarked photo proof &amp; immutable audit logs.</p>
+            </div>
+            ${
+              isAdmin
+                ? '<button type="button" onclick="openAssignTaskModal()" class="px-4 py-2.5 rounded-xl bg-navy hover:bg-navy-light text-white text-xs font-semibold shadow-sm">+ Assign Task</button>'
+                : ''
+            }
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 flex flex-wrap items-center gap-2.5">
+            ${
+              isAdmin
+                ? `
+                  <select onchange="uiState.assignedFilterAssignee=this.value;renderApp()" class="px-3 py-2 rounded-xl bg-alabaster border border-slate-200 text-xs font-semibold text-navy">
+                    <option value="ALL" ${uiState.assignedFilterAssignee === 'ALL' ? 'selected' : ''}>All Supervisors</option>
+                    ${supAccounts.map((s) => `<option value="${s.id}" ${uiState.assignedFilterAssignee === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+                  </select>
+                `
+                : ''
+            }
+            <select onchange="uiState.assignedFilterStatus=this.value;renderApp()" class="px-3 py-2 rounded-xl bg-alabaster border border-slate-200 text-xs font-semibold text-navy">
+              <option value="ALL" ${uiState.assignedFilterStatus === 'ALL' ? 'selected' : ''}>All Statuses</option>
+              <option value="PENDING" ${uiState.assignedFilterStatus === 'PENDING' ? 'selected' : ''}>Pending</option>
+              <option value="IN_PROGRESS" ${uiState.assignedFilterStatus === 'IN_PROGRESS' ? 'selected' : ''}>In Progress</option>
+              <option value="RESOLVED" ${uiState.assignedFilterStatus === 'RESOLVED' ? 'selected' : ''}>Resolved</option>
+            </select>
+            <select onchange="uiState.assignedFilterPriority=this.value;renderApp()" class="px-3 py-2 rounded-xl bg-alabaster border border-slate-200 text-xs font-semibold text-navy">
+              <option value="ALL" ${uiState.assignedFilterPriority === 'ALL' ? 'selected' : ''}>All Priorities</option>
+              <option value="VIP" ${uiState.assignedFilterPriority === 'VIP' ? 'selected' : ''}>VIP</option>
+              <option value="High" ${uiState.assignedFilterPriority === 'High' ? 'selected' : ''}>High</option>
+              <option value="Standard" ${uiState.assignedFilterPriority === 'Standard' ? 'selected' : ''}>Standard</option>
+            </select>
+            <span class="ml-auto text-[11px] font-semibold text-slate-400">Rev #${persistentState.stateRevision} &bull; ${list.length} shown</span>
+          </div>
+
+          <!-- Task Cards -->
+          ${
+            list.length === 0
+              ? '<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-200">No assigned tasks match your current filters.</div>'
+              : `<div class="space-y-3.5">${list.map((tsk) => renderAssignedTaskCard(tsk, isAdmin)).join('')}</div>`
+          }
+        </div>
+      `;
+    }
+
+    function renderAssignedTaskCard(tsk, isAdmin) {
+      const assignee = getAccountById(tsk.assigneeId);
+      const statusBadge =
+        tsk.status === 'RESOLVED'
+          ? 'bg-emeraldOps/15 text-emeraldOps'
+          : tsk.status === 'IN_PROGRESS'
+            ? 'bg-amber-100 text-amber-800'
+            : 'bg-slate-100 text-slate-700';
+      const statusLabel =
+        tsk.status === 'RESOLVED' ? 'Resolved' : tsk.status === 'IN_PROGRESS' ? 'In Progress' : 'Pending';
+      const prioBadge =
+        tsk.priority === 'VIP'
+          ? 'bg-champagne-pale text-navy border border-champagne'
+          : tsk.priority === 'High'
+            ? 'bg-red-50 text-crimsonOps border border-crimsonOps/30'
+            : 'bg-slate-100 text-slate-600';
+      const expanded = !!uiState.expandedAuditIds[tsk.id];
+
+      return `
+        <article class="bg-white rounded-2xl p-4 sm:p-5 border ${tsk.status === 'RESOLVED' ? 'border-emeraldOps/30' : 'border-slate-200'} shadow-xs space-y-3.5">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400">${escapeHtml(tsk.id)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${prioBadge}">${escapeHtml(tsk.priority)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadge}">${statusLabel}</span>
+                ${tsk.carriedOver ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-champagne text-navy">Carried Over</span>' : ''}
+              </div>
+              <h3 class="font-serif text-lg font-bold text-navy">${escapeHtml(tsk.title)}</h3>
+              <p class="text-xs text-slate-500">
+                <strong class="text-navy">${escapeHtml(tsk.location)}</strong> &bull; Assigned to <strong class="text-navy">${escapeHtml(assignee ? assignee.name : tsk.assigneeId)}</strong> &bull; Target: ${escapeHtml(tsk.dueTime || 'EOD')}
+              </p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${
+                tsk.refPhoto || tsk.proofPhoto
+                  ? `<button type="button" onclick="openTaskLightbox('${tsk.id}')" class="px-3 py-1.5 rounded-xl bg-champagne-pale text-navy text-[11px] font-bold hover:bg-champagne/40">View Photos</button>`
+                  : ''
+              }
+              ${
+                isAdmin && tsk.status === 'RESOLVED'
+                  ? `<button type="button" onclick="updateAssignedTaskStatus('${tsk.id}', 'PENDING')" class="px-3 py-1.5 rounded-xl bg-alabaster border border-slate-200 text-navy text-[11px] font-semibold">Re-open</button>`
+                  : ''
+              }
+              ${
+                isAdmin
+                  ? `<button type="button" onclick="deleteAssignedTask('${tsk.id}')" class="px-2.5 py-1.5 rounded-xl text-crimsonOps hover:bg-red-50 text-[11px] font-semibold">Delete</button>`
+                  : ''
+              }
+            </div>
+          </div>
+
+          ${tsk.instructions ? `<p class="text-xs text-slate-600 bg-alabaster p-3 rounded-xl border border-slate-100">${escapeHtml(tsk.instructions)}</p>` : ''}
+
+          <!-- Photo Thumbnails -->
+          ${
+            tsk.refPhoto || tsk.proofPhoto
+              ? `
+                <div class="grid grid-cols-2 gap-3 max-w-md">
+                  ${
+                    tsk.refPhoto
+                      ? `<button type="button" onclick="openTaskLightbox('${tsk.id}')" class="text-left"><p class="text-[10px] font-bold text-slate-500 mb-1">Reference Photo</p><img src="${tsk.refPhoto}" alt="Reference" class="w-full h-24 object-cover rounded-xl border border-slate-200" /></button>`
+                      : ''
+                  }
+                  ${
+                    tsk.proofPhoto
+                      ? `<button type="button" onclick="openTaskLightbox('${tsk.id}')" class="text-left"><p class="text-[10px] font-bold text-emeraldOps mb-1">Live Proof Photo</p><img src="${tsk.proofPhoto}" alt="Proof" class="w-full h-24 object-cover rounded-xl border border-emeraldOps/40" /></button>`
+                      : ''
+                  }
+                </div>
+              `
+              : ''
+          }
+
+          <!-- Remarks & One-Tap Transitions -->
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1 border-t border-slate-100">
+            <input
+              type="text"
+              value="${escapeHtml(tsk.remarks || '')}"
+              onchange="updateAssignedTaskRemarks('${tsk.id}', this.value)"
+              placeholder="Add supervisor update or remarks..."
+              class="flex-1 px-3 py-2 rounded-xl bg-alabaster border border-slate-200 text-xs text-navy"
+            />
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button type="button" onclick="openCameraForTaskProof('${tsk.id}')" class="px-3 py-2 rounded-xl bg-alabaster border border-slate-300 hover:border-champagne text-navy text-xs font-semibold">
+                ${tsk.proofPhoto ? 'Retake Proof' : 'Live Proof Photo'}
+              </button>
+              ${
+                tsk.status === 'PENDING'
+                  ? `<button type="button" onclick="updateAssignedTaskStatus('${tsk.id}', 'IN_PROGRESS')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">Start (In Progress)</button>`
+                  : ''
+              }
+              ${
+                tsk.status !== 'RESOLVED'
+                  ? `<button type="button" onclick="updateAssignedTaskStatus('${tsk.id}', 'RESOLVED')" class="px-3.5 py-2 rounded-xl bg-emeraldOps hover:bg-emerald-700 text-white text-xs font-bold">Mark Resolved</button>`
+                  : ''
+              }
+            </div>
+          </div>
+
+          <!-- Immutable Audit Trail Toggle -->
+          <div>
+            <button type="button" onclick="toggleAuditTrail('${tsk.id}')" class="text-[11px] font-semibold text-slate-400 hover:text-navy">
+              ${expanded ? '▼ Hide' : '▶ Show'} Immutable Audit Trail (${(tsk.auditLog || []).length})
+            </button>
+            ${
+              expanded
+                ? `
+                  <div class="mt-2 pl-3 border-l-2 border-champagne/60 space-y-1.5">
+                    ${(tsk.auditLog || [])
+                      .map(
+                        (entry) => `
+                        <p class="text-[11px] text-slate-600">
+                          <span class="font-semibold text-navy">${escapeHtml(entry.at)}</span> &mdash;
+                          <span class="font-medium">${escapeHtml(entry.actor)}</span>: ${escapeHtml(entry.action)}
+                        </p>
+                      `
+                      )
+                      .join('')}
+                  </div>
+                `
+                : ''
+            }
+          </div>
+        </article>
+      `;
+    }
+
+    function openAssignTaskModal() {
+      uiState.draftRefPhoto = null;
+      document.getElementById('atTitleInput').value = '';
+      document.getElementById('atLocationInput').value = '';
+      document.getElementById('atInstructionsInput').value = '';
+      document.getElementById('atPriorityInput').value = 'High';
+      document.getElementById('atRefPhotoPreviewWrap').classList.add('hidden');
+
+      const sups = persistentState.accounts.filter((a) => a.role === 'SUPERVISOR');
+      document.getElementById('atAssigneeInput').innerHTML =
+        sups.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('') +
+        '<option value="BOTH">Both Supervisors (Atomic Split)</option>';
+
+      openModal('assignTaskModal');
+    }
+
+    function handleRefPhotoFile(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        uiState.draftRefPhoto = ev.target.result;
+        document.getElementById('atRefPhotoPreview').src = uiState.draftRefPhoto;
+        document.getElementById('atRefPhotoPreviewWrap').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearDraftRefPhoto() {
+      uiState.draftRefPhoto = null;
+      document.getElementById('atRefPhotoPreviewWrap').classList.add('hidden');
+    }
+
+    function handleAssignTaskSubmit(e) {
+      e.preventDefault();
+      const title = document.getElementById('atTitleInput').value.trim();
+      const location = document.getElementById('atLocationInput').value.trim();
+      const assigneeChoice = document.getElementById('atAssigneeInput').value;
+      const priority = document.getElementById('atPriorityInput').value;
+      const dueTime = document.getElementById('atDueTimeInput').value;
+      const instructions = document.getElementById('atInstructionsInput').value.trim();
+      if (!title || !location) return;
+
+      const targetIds = assigneeChoice === 'BOTH' ? ['sup1', 'sup2'] : [assigneeChoice];
+      const actor = getCurrentUser().name;
+      const stamp = formatNowStamp();
+
+      commitAtomicState((draft) => {
+        targetIds.forEach((supId) => {
+          const seq = draft.nextTaskSeq++;
+          const taskId = `TSK-${seq}`;
+          const supAcc = draft.accounts.find((a) => a.id === supId);
+          draft.assignedTasks.unshift({
+            id: taskId,
+            title,
+            location,
+            assigneeId: supId,
+            priority,
+            dueTime,
+            instructions,
+            status: 'PENDING',
+            carriedOver: false,
+            refPhoto: uiState.draftRefPhoto,
+            proofPhoto: null,
+            remarks: '',
+            createdAt: stamp,
+            updatedAt: stamp,
+            createdDateKey: draft.lastOperationalDateKey,
+            auditLog: [
+              { at: stamp, actor, action: `Assigned to ${supAcc ? supAcc.name : supId} (${priority})` },
+            ],
+          });
+          pushNotificationToDraft(draft, {
+            category: 'TASK',
+            priority: priority === 'VIP' ? 'vip' : priority === 'High' ? 'high' : 'normal',
+            title: `New Task Assigned: ${taskId}`,
+            message: `${title} at ${location} (Target ${dueTime || 'EOD'}).`,
+            targetRoles: ['admin', supId],
+            targetView: 'ASSIGNED_TASKS',
+          });
+        });
+      });
+
+      closeModal('assignTaskModal');
+      showToast(targetIds.length === 2 ? '2 atomic tasks dispatched to both supervisors' : 'Atomic task dispatched');
+    }
+
+    function updateAssignedTaskStatus(taskId, newStatus) {
+      const actor = getCurrentUser();
+      const stamp = formatNowStamp();
+      const label = newStatus === 'RESOLVED' ? 'Resolved' : newStatus === 'IN_PROGRESS' ? 'In Progress' : 'Pending (Re-opened)';
+
+      commitAtomicState((draft) => {
+        const tsk = draft.assignedTasks.find((t) => t.id === taskId);
+        if (!tsk) return;
+        tsk.status = newStatus;
+        tsk.updatedAt = stamp;
+        tsk.auditLog = tsk.auditLog || [];
+        tsk.auditLog.push({ at: stamp, actor: actor.name, action: `Status changed to ${label}` });
+
+        pushNotificationToDraft(draft, {
+          category: 'TASK',
+          priority: newStatus === 'PENDING' ? 'high' : 'normal',
+          title: `${taskId} Marked ${label}`,
+          message: `${actor.name} updated "${tsk.title}" (${tsk.location}).`,
+          targetRoles: ['admin', tsk.assigneeId],
+          targetView: 'ASSIGNED_TASKS',
+        });
+      });
+      showToast(`${taskId} marked ${label}`);
+    }
+
+    function updateAssignedTaskRemarks(taskId, remarks) {
+      const actor = getCurrentUser();
+      const stamp = formatNowStamp();
+      commitAtomicState((draft) => {
+        const tsk = draft.assignedTasks.find((t) => t.id === taskId);
+        if (!tsk) return;
+        tsk.remarks = remarks.trim();
+        tsk.updatedAt = stamp;
+        tsk.auditLog = tsk.auditLog || [];
+        tsk.auditLog.push({ at: stamp, actor: actor.name, action: `Remarks updated: "${tsk.remarks || '(cleared)'}"` });
+      });
+      showToast('Remarks saved');
+    }
+
+    function deleteAssignedTask(taskId) {
+      commitAtomicState((draft) => {
+        draft.assignedTasks = draft.assignedTasks.filter((t) => t.id !== taskId);
+      });
+      showToast('Assigned task deleted');
+    }
+
+    function toggleAuditTrail(taskId) {
+      uiState.expandedAuditIds[taskId] = !uiState.expandedAuditIds[taskId];
+      renderApp();
+    }
+
+    function openTaskLightbox(taskId) {
+      const tsk = persistentState.assignedTasks.find((t) => t.id === taskId);
+      if (!tsk) return;
+      document.getElementById('lightboxTitle').textContent = `${tsk.id} — ${tsk.location}`;
+      document.getElementById('lightboxBody').innerHTML = `
+        <div class="space-y-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Executive Reference Photo</p>
+          ${
+            tsk.refPhoto
+              ? `<img src="${tsk.refPhoto}" alt="Reference" class="w-full rounded-2xl border border-slate-200" />`
+              : '<div class="h-48 rounded-2xl bg-alabaster border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400">No reference photo attached</div>'
+          }
+        </div>
+        <div class="space-y-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-emeraldOps">Supervisor Live Proof Photo</p>
+          ${
+            tsk.proofPhoto
+              ? `<img src="${tsk.proofPhoto}" alt="Proof" class="w-full rounded-2xl border border-emeraldOps/40" />`
+              : '<div class="h-48 rounded-2xl bg-alabaster border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400">Awaiting live camera proof</div>'
+          }
+        </div>
+      `;
+      openModal('photoLightboxModal');
+    }
+
+    // ==================== 3. EH CHECKLIST VIEW (MORNING & WEEKLY) ====================
+    function renderChecklistView(scope) {
+      const allScopeTasks = persistentState.tasks.filter((t) => t.scope === scope);
+      const q = uiState.checklistSearch.trim().toLowerCase();
+
+      const filtered = allScopeTasks.filter((t) => {
+        if (uiState.checklistFilter === 'DONE' && !t.done) return false;
+        if (uiState.checklistFilter === 'REMAINING' && t.done) return false;
+        if (uiState.checklistFilter === 'FLAGGED' && !t.flagged) return false;
+        if (q && !t.title.toLowerCase().includes(q) && !t.category.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const grouped = {};
+      filtered.forEach((t) => {
+        if (!grouped[t.category]) grouped[t.category] = [];
+        grouped[t.category].push(t);
+      });
+
+      const doneCount = allScopeTasks.filter((t) => t.done).length;
+      const flaggedCount = allScopeTasks.filter((t) => t.flagged).length;
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif text-2xl font-bold text-navy">${scope === 'MORNING' ? 'Morning Shift Checklist (AM)' : 'Weekly Executive Audit'}</h2>
+              <p class="text-xs text-slate-500">${doneCount}/${allScopeTasks.length} completed &bull; ${flaggedCount} flagged</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="openTaskModal(null, '${scope}')" class="px-3.5 py-2 rounded-xl bg-navy text-white text-xs font-semibold">+ Add Task</button>
+              <button type="button" onclick="copyShiftReport('${scope}')" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-navy text-xs font-semibold">Copy Report</button>
+              <button type="button" onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-navy text-xs font-semibold">Print</button>
+              <button type="button" onclick="openModal('resetModal')" class="px-3.5 py-2 rounded-xl bg-red-50 border border-crimsonOps/30 text-crimsonOps text-xs font-semibold">Reset</button>
+            </div>
+          </div>
+
+          <!-- Search & Filter Bar -->
+          <div class="bg-white rounded-2xl p-3 border border-slate-200 flex flex-col sm:flex-row gap-2.5">
+            <input
+              type="search"
+              value="${escapeHtml(uiState.checklistSearch)}"
+              oninput="uiState.checklistSearch=this.value;renderApp()"
+              placeholder="Search tasks or categories..."
+              class="flex-1 px-3.5 py-2 rounded-xl bg-alabaster border border-slate-200 text-xs text-navy"
+            />
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              ${['ALL', 'REMAINING', 'DONE', 'FLAGGED']
+                .map(
+                  (f) => `
+                  <button type="button" onclick="uiState.checklistFilter='${f}';renderApp()" class="px-3 py-2 rounded-xl text-xs font-semibold transition ${
+                    uiState.checklistFilter === f ? 'bg-navy text-white' : 'bg-alabaster text-slate-600 hover:bg-champagne-pale'
+                  }">${f === 'ALL' ? 'All' : f === 'DONE' ? 'Completed' : f === 'REMAINING' ? 'Remaining' : 'Flagged'}</button>
+                `
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <!-- Categorized Task List -->
+          ${
+            Object.keys(grouped).length === 0
+              ? '<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-200">No tasks match your search or filter.</div>'
+              : Object.keys(grouped)
+                  .map((cat) => {
+                    const isCarried = cat === 'Carried Over Plans';
+                    return `
+                      <section class="bg-white rounded-2xl border ${isCarried ? 'border-champagne ring-1 ring-champagne/40' : 'border-slate-200'} shadow-xs overflow-hidden">
+                        <div class="px-4 py-3 ${isCarried ? 'bg-champagne-pale' : 'bg-alabaster'} border-b border-slate-200 flex items-center justify-between">
+                          <h3 class="font-serif text-base font-bold text-navy">${escapeHtml(cat)}</h3>
+                          <span class="text-[11px] font-semibold text-slate-500">${grouped[cat].filter((x) => x.done).length}/${grouped[cat].length}</span>
+                        </div>
+                        <div class="divide-y divide-slate-100">
+                          ${grouped[cat]
+                            .map((t) => {
+                              const prioCls =
+                                t.priority === 'VIP'
+                                  ? 'bg-champagne-pale text-navy border border-champagne'
+                                  : t.priority === 'High'
+                                    ? 'bg-red-50 text-crimsonOps'
+                                    : 'bg-slate-100 text-slate-600';
+                              return `
+                                <div class="p-4 space-y-2 ${t.flagged ? 'bg-red-50/30' : ''}">
+                                  <div class="flex items-start gap-3">
+                                    <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleEhTaskDone('${t.id}')" class="mt-1 w-4 h-4 accent-emeraldOps rounded cursor-pointer" />
+                                    <div class="flex-1 min-w-0">
+                                      <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="text-sm font-medium ${t.done ? 'line-through text-slate-400' : 'text-navy'}">${escapeHtml(t.title)}</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${prioCls}">${escapeHtml(t.priority)}</span>
+                                        ${t.completedAt ? `<span class="text-[10px] text-emeraldOps font-semibold">✓ ${escapeHtml(t.completedAt)}</span>` : ''}
+                                      </div>
+                                      <input
+                                        type="text"
+                                        value="${escapeHtml(t.notes || '')}"
+                                        onchange="updateEhTaskNotes('${t.id}', this.value)"
+                                        placeholder="Add remark or issue details..."
+                                        class="mt-2 w-full px-3 py-1.5 rounded-lg bg-alabaster border border-slate-200/80 text-xs text-slate-700"
+                                      />
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                      <button type="button" onclick="toggleTaskFlag('${t.id}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition ${
+                                        t.flagged ? 'bg-crimsonOps text-white border-crimsonOps' : 'bg-white text-slate-500 border-slate-200 hover:border-crimsonOps'
+                                      }">Flag</button>
+                                      <button type="button" onclick="openTaskModal('${t.id}')" class="px-2 py-1.5 rounded-lg text-[11px] text-slate-500 hover:text-navy">Edit</button>
+                                      <button type="button" onclick="deleteEhTask('${t.id}')" class="px-2 py-1.5 rounded-lg text-[11px] text-crimsonOps hover:bg-red-50">✕</button>
+                                    </div>
+                                  </div>
+                                </div>
+                              `;
+                            })
+                            .join('')}
+                        </div>
+                      </section>
+                    `;
+                  })
+                  .join('')
+          }
+        </div>
+      `;
+    }
+
+    function toggleEhTaskDone(taskId) {
+      commitAtomicState((draft) => {
+        const t = draft.tasks.find((x) => x.id === taskId);
+        if (!t) return;
+        t.done = !t.done;
+        t.completedAt = t.done ? formatNowTime() : null;
+      });
+    }
+
+    function toggleTaskFlag(taskId) {
+      commitAtomicState((draft) => {
+        const t = draft.tasks.find((x) => x.id === taskId);
+        if (!t) return;
+        t.flagged = !t.flagged;
+        if (t.flagged) {
+          pushNotificationToDraft(draft, {
+            category: 'ALERT',
+            priority: 'high',
+            title: 'EH Checklist Issue Flagged',
+            message: `${t.title}${t.notes ? ` — ${t.notes}` : ''}`,
+            targetRoles: ['admin'],
+            targetView: t.scope,
+          });
+        }
+      });
+    }
+
+    function updateEhTaskNotes(taskId, val) {
+      commitAtomicState((draft) => {
+        const t = draft.tasks.find((x) => x.id === taskId);
+        if (t) t.notes = val.trim();
+      });
+    }
+
+    function deleteEhTask(taskId) {
+      commitAtomicState((draft) => {
+        draft.tasks = draft.tasks.filter((x) => x.id !== taskId);
+      });
+      showToast('Task removed');
+    }
+
+    function openTaskModal(taskId, defaultScope) {
+      const existing = taskId ? persistentState.tasks.find((t) => t.id === taskId) : null;
+      document.getElementById('taskModalTitle').textContent = existing ? 'Edit Checklist Task' : 'Add Checklist Task';
+      document.getElementById('ehTaskIdInput').value = existing ? existing.id : '';
+      document.getElementById('ehTaskScopeInput').value = existing ? existing.scope : defaultScope || 'MORNING';
+      document.getElementById('ehTaskCategoryInput').value = existing ? existing.category : 'VIP & Arrivals';
+      document.getElementById('ehTaskTitleInput').value = existing ? existing.title : '';
+      document.getElementById('ehTaskPriorityInput').value = existing ? existing.priority : 'Standard';
+      openModal('taskModal');
+    }
+
+    function handleTaskModalSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('ehTaskIdInput').value;
+      const scope = document.getElementById('ehTaskScopeInput').value;
+      const category = document.getElementById('ehTaskCategoryInput').value.trim();
+      const title = document.getElementById('ehTaskTitleInput').value.trim();
+      const priority = document.getElementById('ehTaskPriorityInput').value;
+      if (!category || !title) return;
+
+      commitAtomicState((draft) => {
+        if (id) {
+          const t = draft.tasks.find((x) => x.id === id);
+          if (t) {
+            t.scope = scope;
+            t.category = category;
+            t.title = title;
+            t.priority = priority;
+          }
+        } else {
+          draft.tasks.push({
+            id: uid('eh'),
+            scope,
+            category,
+            title,
+            priority,
+            done: false,
+            completedAt: null,
+            flagged: false,
+            notes: '',
+          });
+        }
+      });
+      closeModal('taskModal');
+      showToast(id ? 'Task updated' : 'Task added');
+    }
+
+    function confirmResetShift() {
+      const scope = uiState.activeView === 'WEEKLY' ? 'WEEKLY' : 'MORNING';
+      commitAtomicState((draft) => {
+        draft.tasks.forEach((t) => {
+          if (t.scope === scope) {
+            t.done = false;
+            t.completedAt = null;
+            t.flagged = false;
+          }
+        });
+      });
+      closeModal('resetModal');
+      showToast('Shift progress reset');
+    }
+
+    function copyShiftReport(scope) {
+      const list = persistentState.tasks.filter((t) => t.scope === scope);
+      const done = list.filter((t) => t.done).length;
+      const lines = [
+        `LIME RESORT BOHOL — ${scope === 'MORNING' ? 'MORNING SHIFT' : 'WEEKLY AUDIT'} REPORT`,
+        `Operational Date: ${formatShortDate(parseDateKey(persistentState.lastOperationalDateKey))}`,
+        `Completion: ${done}/${list.length}`,
+        '',
+        ...list.map((t) => `[${t.done ? 'X' : ' '}] (${t.priority}) ${t.title}${t.flagged ? ' [FLAGGED]' : ''}${t.notes ? ` — ${t.notes}` : ''}`),
+      ];
+      const ta = document.createElement('textarea');
+      ta.value = lines.join('\n');
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Shift report copied to clipboard');
+      } catch (err) {
+        showToast('Unable to copy report');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ==================== 4. NEXT-DAY PLANS VIEW ====================
+    function renderNextDayPlansView() {
+      const tomorrow = addDays(parseDateKey(persistentState.lastOperationalDateKey), 1);
+      const plans = persistentState.nextDayPlans || [];
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-wider text-champagne">Auto Carry-Over Enabled</p>
+              <h2 class="font-serif text-2xl font-bold text-navy">Next-Day Plans &mdash; ${escapeHtml(formatShortDate(tomorrow))}</h2>
+              <p class="text-xs text-slate-500">All plans added here automatically carry over into tomorrow's Morning Shift at daily refresh.</p>
+            </div>
+            <button type="button" onclick="openModal('planModal')" class="px-4 py-2.5 rounded-xl bg-navy text-white text-xs font-semibold shadow-sm">+ Add Plan</button>
+          </div>
+
+          ${
+            plans.length === 0
+              ? '<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-200">No Next-Day Plans yet. Add VIP setups, deep cleans, or staffing notes for tomorrow.</div>'
+              : `
+                <div class="space-y-3">
+                  ${plans
+                    .map(
+                      (p) => `
+                      <article class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-start gap-3">
+                          <input type="checkbox" ${p.prepared ? 'checked' : ''} onchange="togglePlanPrepared('${p.id}')" class="mt-1 w-4 h-4 accent-emeraldOps rounded cursor-pointer" />
+                          <div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                              <span class="text-sm font-bold text-navy">${escapeHtml(p.title)}</span>
+                              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-champagne-pale text-navy">${escapeHtml(p.category)}</span>
+                              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${p.priority === 'VIP' ? 'bg-navy text-champagne' : 'bg-slate-100 text-slate-600'}">${escapeHtml(p.priority)}</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">Assignee: <strong class="text-navy">${escapeHtml(p.assignee || 'Unassigned')}</strong>${p.notes ? ` &bull; ${escapeHtml(p.notes)}` : ''}</p>
+                          </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <button type="button" onclick="movePlanToMorning('${p.id}')" class="px-3 py-1.5 rounded-xl bg-champagne-pale hover:bg-champagne/40 text-navy text-xs font-bold transition">&rarr; Morning Shift</button>
+                          <button type="button" onclick="deletePlan('${p.id}')" class="px-2.5 py-1.5 rounded-xl text-crimsonOps hover:bg-red-50 text-xs font-semibold">Delete</button>
+                        </div>
+                      </article>
+                    `
+                    )
+                    .join('')}
+                </div>
+              `
+          }
+        </div>
+      `;
+    }
+
+    function handlePlanModalSubmit(e) {
+      e.preventDefault();
+      const title = document.getElementById('planTitleInput').value.trim();
+      const category = document.getElementById('planCategoryInput').value;
+      const priority = document.getElementById('planPriorityInput').value;
+      const assignee = document.getElementById('planAssigneeInput').value.trim();
+      const notes = document.getElementById('planNotesInput').value.trim();
+      if (!title) return;
+
+      commitAtomicState((draft) => {
+        draft.nextDayPlans.push({ id: uid('np'), title, category, priority, assignee, notes, prepared: false });
+      });
+      document.getElementById('planTitleInput').value = '';
+      document.getElementById('planAssigneeInput').value = '';
+      document.getElementById('planNotesInput').value = '';
+      closeModal('planModal');
+      showToast('Added to Next-Day Plans');
+    }
+
+    function togglePlanPrepared(planId) {
+      commitAtomicState((draft) => {
+        const p = draft.nextDayPlans.find((x) => x.id === planId);
+        if (p) p.prepared = !p.prepared;
+      });
+    }
+
+    function movePlanToMorning(planId) {
+      commitAtomicState((draft) => {
+        const idx = draft.nextDayPlans.findIndex((x) => x.id === planId);
+        if (idx === -1) return;
+        const p = draft.nextDayPlans[idx];
+        draft.tasks.unshift({
+          id: uid('eh_carry'),
+          scope: 'MORNING',
+          category: 'Carried Over Plans',
+          title: `${p.title}${p.assignee ? ` (${p.assignee})` : ''}`,
+          priority: p.priority || 'Standard',
+          done: false,
+          completedAt: null,
+          flagged: false,
+          notes: p.notes || '',
+        });
+        draft.nextDayPlans.splice(idx, 1);
+      });
+      showToast('Moved to today\'s Morning Shift');
+    }
+
+    function deletePlan(planId) {
+      commitAtomicState((draft) => {
+        draft.nextDayPlans = draft.nextDayPlans.filter((x) => x.id !== planId);
+      });
+      showToast('Plan deleted');
+    }
+
+    // ==================== 5. INTERACTIVE CALENDAR VIEW ====================
+    function renderCalendarView() {
+      const year = uiState.selectedCalendarYear;
+      const month = uiState.selectedCalendarMonth;
+      const firstDay = new Date(year, month, 1);
+      const startDow = firstDay.getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const monthLabel = firstDay.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const todayKey = toDateKey(parseDateKey(persistentState.lastOperationalDateKey));
+      const tomorrowKey = toDateKey(addDays(parseDateKey(persistentState.lastOperationalDateKey), 1));
+
+      const eventsByDate = {};
+      (persistentState.calendarEvents || []).forEach((ev) => {
+        if (!eventsByDate[ev.dateKey]) eventsByDate[ev.dateKey] = [];
+        eventsByDate[ev.dateKey].push(ev);
+      });
+
+      const dotColor = (type) => {
+        if (type === 'VIP Arrival') return 'bg-champagne';
+        if (type === 'Deep Clean') return 'bg-emeraldOps';
+        if (type === 'Audit') return 'bg-crimsonOps';
+        return 'bg-navy';
+      };
+
+      const cells = [];
+      for (let i = 0; i < startDow; i++) {
+        cells.push('<div class="h-14 sm:h-16 rounded-xl bg-slate-50/60"></div>');
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${year}-${pad2(month + 1)}-${pad2(d)}`;
+        const isSelected = key === uiState.selectedCalendarDateKey;
+        const isToday = key === todayKey;
+        const isTomorrow = key === tomorrowKey;
+        const evs = eventsByDate[key] || [];
+
+        cells.push(`
+          <button type="button" onclick="uiState.selectedCalendarDateKey='${key}';renderApp()" class="h-14 sm:h-16 p-1.5 rounded-xl border text-left flex flex-col justify-between transition ${
+            isSelected
+              ? 'bg-navy text-white border-champagne shadow-sm'
+              : isToday
+                ? 'bg-champagne-pale/70 border-champagne text-navy'
+                : 'bg-white border-slate-200 hover:border-champagne text-navy'
+          }">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold">${d}</span>
+              ${isToday ? '<span class="text-[8px] font-bold uppercase text-champagne">Today</span>' : isTomorrow ? '<span class="text-[8px] font-bold uppercase text-slate-400">Tmrw</span>' : ''}
+            </div>
+            <div class="flex flex-wrap gap-1">
+              ${evs.slice(0, 4).map((e) => `<span class="w-1.5 h-1.5 rounded-full ${dotColor(e.type)}"></span>`).join('')}
+            </div>
+          </button>
+        `);
+      }
+
+      const selectedEvents = eventsByDate[uiState.selectedCalendarDateKey] || [];
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="lg:col-span-2 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-4">
+            <div class="flex items-center justify-between">
+              <button type="button" onclick="shiftCalendarMonth(-1)" class="px-3 py-1.5 rounded-xl bg-alabaster border border-slate-200 text-xs font-bold text-navy">&larr; Prev</button>
+              <h2 class="font-serif text-xl font-bold text-navy">${escapeHtml(monthLabel)}</h2>
+              <button type="button" onclick="shiftCalendarMonth(1)" class="px-3 py-1.5 rounded-xl bg-alabaster border border-slate-200 text-xs font-bold text-navy">Next &rarr;</button>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5">${cells.join('')}</div>
+            <div class="flex flex-wrap gap-3 text-[11px] text-slate-500 pt-1">
+              <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-champagne"></span>VIP Arrival</span>
+              <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emeraldOps"></span>Deep Clean</span>
+              <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-crimsonOps"></span>Audit</span>
+              <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-navy"></span>Staffing/General</span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-4">
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-wider text-champagne">Selected Date</p>
+              <h3 class="font-serif text-lg font-bold text-navy">${escapeHtml(formatLongDate(parseDateKey(uiState.selectedCalendarDateKey)))}</h3>
+            </div>
+
+            <div class="space-y-2">
+              ${
+                selectedEvents.length === 0
+                  ? '<p class="text-xs text-slate-400 py-3">No events scheduled for this date.</p>'
+                  : selectedEvents
+                      .map(
+                        (ev) => `
+                        <div class="p-3 rounded-xl bg-alabaster border border-slate-200 flex items-start justify-between gap-2">
+                          <div class="flex items-start gap-2">
+                            <input type="checkbox" ${ev.done ? 'checked' : ''} onchange="toggleCalendarEventDone('${ev.id}')" class="mt-0.5 accent-emeraldOps" />
+                            <div>
+                              <p class="text-xs font-bold ${ev.done ? 'line-through text-slate-400' : 'text-navy'}">${escapeHtml(ev.title)}</p>
+                              <p class="text-[10px] text-slate-500">${escapeHtml(ev.type)} &bull; ${escapeHtml(ev.time || 'All day')}</p>
+                            </div>
+                          </div>
+                          <button type="button" onclick="deleteCalendarEvent('${ev.id}')" class="text-xs text-crimsonOps">✕</button>
+                        </div>
+                      `
+                      )
+                      .join('')
+              }
+            </div>
+
+            <form onsubmit="handleAddCalendarEvent(event)" class="pt-3 border-t border-slate-200 space-y-2.5">
+              <p class="text-xs font-bold text-navy">Schedule New Event</p>
+              <input id="calEventTitle" type="text" required placeholder="Event title..." class="w-full px-3 py-2 rounded-xl bg-alabaster border border-slate-200 text-xs text-navy" />
+              <div class="grid grid-cols-2 gap-2">
+                <select id="calEventType" class="px-2.5 py-2 rounded-xl bg-alabaster border border-slate-200 text-xs text-navy">
+                  <option value="VIP Arrival">VIP Arrival</option>
+                  <option value="Deep Clean">Deep Clean</option>
+                  <option value="Audit">Audit</option>
+                  <option value="Staffing/General">Staffing/General</option>
+                </select>
+                <input id="calEventTime" type="time" value="10:00" class="px-2.5 py-2 rounded-xl bg-alabaster border border-slate-200 text-xs text-navy" />
+              </div>
+              <button type="submit" class="w-full py-2 rounded-xl bg-navy text-white text-xs font-semibold">Add to Calendar</button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function shiftCalendarMonth(delta) {
+      let m = uiState.selectedCalendarMonth + delta;
+      let y = uiState.selectedCalendarYear;
+      if (m < 0) {
+        m = 11;
+        y -= 1;
+      } else if (m > 11) {
+        m = 0;
+        y += 1;
+      }
+      uiState.selectedCalendarMonth = m;
+      uiState.selectedCalendarYear = y;
+      renderApp();
+    }
+
+    function handleAddCalendarEvent(e) {
+      e.preventDefault();
+      const title = document.getElementById('calEventTitle').value.trim();
+      const type = document.getElementById('calEventType').value;
+      const time = document.getElementById('calEventTime').value;
+      if (!title) return;
+      commitAtomicState((draft) => {
+        draft.calendarEvents.push({ id: uid('ev'), dateKey: uiState.selectedCalendarDateKey, title, type, time, done: false });
+      });
+      showToast('Calendar event scheduled');
+    }
+
+    function toggleCalendarEventDone(evId) {
+      commitAtomicState((draft) => {
+        const ev = draft.calendarEvents.find((x) => x.id === evId);
+        if (ev) ev.done = !ev.done;
+      });
+    }
+
+    function deleteCalendarEvent(evId) {
+      commitAtomicState((draft) => {
+        draft.calendarEvents = draft.calendarEvents.filter((x) => x.id !== evId);
+      });
+    }
+
+    // ==================== 6. SUPERVISOR DAILY REPORT (LIME RESORT BOHOL) ====================
+    function renderSupervisorReportView() {
+      const user = getCurrentUser();
+      const isAdmin = user.role === 'ADMIN';
+      const activeSupId = isAdmin ? uiState.activeSupervisorTabId : user.id;
+      const supAcc = getAccountById(activeSupId);
+      const shift = persistentState.supervisorShifts[activeSupId] || buildEmptySupervisorShift(activeSupId, persistentState.lastOperationalDateKey);
+
+      const cartsDone = shift.raCarts.filter((c) => c.checked).length;
+      const bohDone = shift.bohAreas.filter((b) => b.checked).length;
+      const score = computeWeightedScore(shift.villasInspected, shift.ticketsCompleted, cartsDone, bohDone);
+      const myOpenTasks = persistentState.assignedTasks.filter((t) => t.assigneeId === activeSupId && t.status !== 'RESOLVED');
+
+      return `
+        <div class="space-y-5">
+          ${
+            !isAdmin && myOpenTasks.length > 0
+              ? `
+                <div class="bg-champagne-pale border border-champagne rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-xs font-semibold text-navy">You have <strong>${myOpenTasks.length} open task(s)</strong> assigned by the Executive Housekeeper.</p>
+                  <button type="button" onclick="setActiveView('ASSIGNED_TASKS')" class="px-3 py-1.5 rounded-xl bg-navy text-white text-xs font-semibold">Open Assigned Tasks &rarr;</button>
+                </div>
+              `
+              : ''
+          }
+
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-wider text-champagne">LIME Resort Bohol Standards</p>
+              <h2 class="font-serif text-2xl font-bold text-navy">${escapeHtml(supAcc ? supAcc.name : activeSupId)} &mdash; Daily Report</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${
+                isAdmin
+                  ? `
+                    <div class="flex rounded-xl bg-white border border-slate-200 p-1">
+                      ${['sup1', 'sup2']
+                        .map((id) => {
+                          const a = getAccountById(id);
+                          return `<button type="button" onclick="uiState.activeSupervisorTabId='${id}';renderApp()" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                            activeSupId === id ? 'bg-navy text-white' : 'text-slate-600'
+                          }">${escapeHtml(a ? a.name : id)}</button>`;
+                        })
+                        .join('')}
+                    </div>
+                  `
+                  : ''
+              }
+              <button type="button" onclick="submitSupervisorEod('${activeSupId}')" class="px-4 py-2 rounded-xl bg-emeraldOps hover:bg-emerald-700 text-white text-xs font-bold shadow-xs">Archive EOD &amp; PDF</button>
+            </div>
+          </div>
+
+          <!-- Weighted Score & Counters -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-navy text-white rounded-2xl p-5 border border-champagne/40 flex flex-col justify-between">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-champagne">Weighted Shift Score</p>
+              <p class="font-serif text-4xl font-bold mt-2">${score}%</p>
+              <p class="text-[11px] text-slate-300 mt-2">Villas 35% &bull; Tickets 25% &bull; Carts 20% &bull; BOH 20%</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-bold text-navy">Inspected Villas</p>
+                <span class="text-[11px] font-semibold text-slate-400">Target: ${TARGET_VILLAS}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <button type="button" onclick="adjustSupCounter('${activeSupId}', 'villasInspected', -1)" class="w-10 h-10 rounded-xl bg-alabaster border border-slate-200 text-lg font-bold text-navy">&minus;</button>
+                <span class="font-serif text-3xl font-bold text-navy">${shift.villasInspected}</span>
+                <button type="button" onclick="adjustSupCounter('${activeSupId}', 'villasInspected', 1)" class="w-10 h-10 rounded-xl bg-navy text-white text-lg font-bold">+</button>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-bold text-navy">LIME Desk Tickets</p>
+                <span class="text-[11px] font-semibold text-slate-400">Quota: ${TARGET_TICKETS}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <button type="button" onclick="adjustSupCounter('${activeSupId}', 'ticketsCompleted', -1)" class="w-10 h-10 rounded-xl bg-alabaster border border-slate-200 text-lg font-bold text-navy">&minus;</button>
+                <span class="font-serif text-3xl font-bold text-navy">${shift.ticketsCompleted}</span>
+                <button type="button" onclick="adjustSupCounter('${activeSupId}', 'ticketsCompleted', 1)" class="w-10 h-10 rounded-xl bg-navy text-white text-lg font-bold">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6 RA Carts -->
+          <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="px-5 py-3.5 bg-alabaster border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 class="font-serif text-base font-bold text-navy">6 Room Attendant (RA) Carts</h3>
+                <p class="text-[11px] text-slate-500">Live camera-only watermarked photo proof required for verification.</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-navy text-champagne text-xs font-bold">${cartsDone} / ${RA_CARTS.length}</span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${shift.raCarts
+                .map(
+                  (item) => `
+                  <div class="p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${item.checked ? 'bg-emeraldOps text-white' : 'bg-slate-200 text-slate-500'}">${item.checked ? '✓' : ''}</span>
+                      <div class="min-w-0">
+                        <p class="text-xs sm:text-sm font-semibold text-navy">${escapeHtml(item.label)}</p>
+                        ${item.stampedAt ? `<p class="text-[10px] text-emeraldOps font-semibold">Verified ${escapeHtml(item.stampedAt)}</p>` : '<p class="text-[10px] text-slate-400">Pending live camera proof</p>'}
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      ${item.photo ? `<button type="button" onclick="openSinglePhotoLightbox('${escapeHtml(item.label)}', '${activeSupId}', 'raCarts', '${item.id}')" class="px-2.5 py-1.5 rounded-xl bg-champagne-pale text-navy text-[11px] font-bold">View Proof</button>` : ''}
+                      <button type="button" onclick="openCameraForSupItem('${activeSupId}', 'raCarts', '${item.id}', '${escapeHtml(item.label)}')" class="px-3 py-1.5 rounded-xl bg-navy text-white text-[11px] font-semibold">
+                        ${item.photo ? 'Retake Camera' : 'Live Camera Proof'}
+                      </button>
+                    </div>
+                  </div>
+                `
+                )
+                .join('')}
+            </div>
+          </section>
+
+          <!-- 10 BOH Areas -->
+          <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="px-5 py-3.5 bg-alabaster border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 class="font-serif text-base font-bold text-navy">10 Back-of-House (BOH) Areas</h3>
+                <p class="text-[11px] text-slate-500">Live camera-only watermarked photo proof (gallery upload disabled).</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-navy text-champagne text-xs font-bold">${bohDone} / ${BOH_AREAS.length}</span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${shift.bohAreas
+                .map(
+                  (item) => `
+                  <div class="p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${item.checked ? 'bg-emeraldOps text-white' : 'bg-slate-200 text-slate-500'}">${item.checked ? '✓' : ''}</span>
+                      <div class="min-w-0">
+                        <p class="text-xs sm:text-sm font-semibold text-navy">${escapeHtml(item.label)}</p>
+                        ${item.stampedAt ? `<p class="text-[10px] text-emeraldOps font-semibold">Verified ${escapeHtml(item.stampedAt)}</p>` : '<p class="text-[10px] text-slate-400">Pending live camera proof</p>'}
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      ${item.photo ? `<button type="button" onclick="openSinglePhotoLightbox('${escapeHtml(item.label)}', '${activeSupId}', 'bohAreas', '${item.id}')" class="px-2.5 py-1.5 rounded-xl bg-champagne-pale text-navy text-[11px] font-bold">View Proof</button>` : ''}
+                      <button type="button" onclick="openCameraForSupItem('${activeSupId}', 'bohAreas', '${item.id}', '${escapeHtml(item.label)}')" class="px-3 py-1.5 rounded-xl bg-navy text-white text-[11px] font-semibold">
+                        ${item.photo ? 'Retake Camera' : 'Live Camera Proof'}
+                      </button>
+                    </div>
+                  </div>
+                `
+                )
+                .join('')}
+            </div>
+          </section>
+
+          <!-- Shift Notes -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-2">
+            <label class="text-xs font-bold text-navy">Supervisor EOD Remarks</label>
+            <textarea rows="2" onchange="updateSupNotes('${activeSupId}', this.value)" placeholder="Highlight guest requests, room delays, or BOH maintenance..." class="w-full px-3.5 py-2.5 rounded-xl bg-alabaster border border-slate-200 text-xs text-navy">${escapeHtml(shift.notes || '')}</textarea>
+          </div>
+        </div>
+      `;
+    }
+
+    function adjustSupCounter(supId, field, delta) {
+      commitAtomicState((draft) => {
+        if (!draft.supervisorShifts[supId]) {
+          draft.supervisorShifts[supId] = buildEmptySupervisorShift(supId, draft.lastOperationalDateKey);
+        }
+        const sh = draft.supervisorShifts[supId];
+        sh[field] = Math.max(0, (sh[field] || 0) + delta);
+        const acc = draft.accounts.find((a) => a.id === supId);
+        const name = acc ? acc.name : supId;
+        sh.milestonesNotified = sh.milestonesNotified || {};
+
+        if (field === 'villasInspected' && sh.villasInspected >= TARGET_VILLAS && !sh.milestonesNotified.villas) {
+          sh.milestonesNotified.villas = true;
+          pushNotificationToDraft(draft, {
+            category: 'SYSTEM',
+            priority: 'normal',
+            title: `Milestone: ${TARGET_VILLAS} Villas Reached`,
+            message: `${name} reached the daily target of ${TARGET_VILLAS} inspected villas.`,
+            targetRoles: ['admin', supId],
+            targetView: 'SUPERVISOR',
+          });
+        }
+        if (field === 'ticketsCompleted' && sh.ticketsCompleted >= TARGET_TICKETS && !sh.milestonesNotified.tickets) {
+          sh.milestonesNotified.tickets = true;
+          pushNotificationToDraft(draft, {
+            category: 'SYSTEM',
+            priority: 'normal',
+            title: `Milestone: ${TARGET_TICKETS} LIME Desk Tickets`,
+            message: `${name} completed the daily quota of ${TARGET_TICKETS} LIME Desk tickets.`,
+            targetRoles: ['admin', supId],
+            targetView: 'SUPERVISOR',
+          });
+        }
+      });
+    }
+
+    function updateSupNotes(supId, val) {
+      commitAtomicState((draft) => {
+        if (!draft.supervisorShifts[supId]) {
+          draft.supervisorShifts[supId] = buildEmptySupervisorShift(supId, draft.lastOperationalDateKey);
+        }
+        draft.supervisorShifts[supId].notes = val.trim();
+      });
+    }
+
+    function openSinglePhotoLightbox(title, supId, listKey, itemId) {
+      const sh = persistentState.supervisorShifts[supId];
+      if (!sh) return;
+      const item = (sh[listKey] || []).find((i) => i.id === itemId);
+      if (!item || !item.photo) return;
+      document.getElementById('lightboxTitle').textContent = title;
+      document.getElementById('lightboxBody').innerHTML = `
+        <div class="md:col-span-2 space-y-2">
+          <img src="${item.photo}" alt="${escapeHtml(title)}" class="w-full max-h-[65vh] object-contain rounded-2xl border border-slate-200 bg-black" />
+          <p class="text-xs text-slate-500 text-center">Watermarked Live Proof &bull; ${escapeHtml(item.stampedAt || '')}</p>
+        </div>
+      `;
+      openModal('photoLightboxModal');
+    }
+
+    function submitSupervisorEod(supId) {
+      const sh = persistentState.supervisorShifts[supId];
+      if (!sh) return;
+      const acc = getAccountById(supId);
+      const cartsDone = sh.raCarts.filter((c) => c.checked).length;
+      const bohDone = sh.bohAreas.filter((b) => b.checked).length;
+      const photos = [];
+      sh.raCarts.forEach((c) => {
+        if (c.photo) photos.push({ label: c.label, dataUrl: c.photo, stampedAt: c.stampedAt });
+      });
+      sh.bohAreas.forEach((b) => {
+        if (b.photo) photos.push({ label: b.label, dataUrl: b.photo, stampedAt: b.stampedAt });
+      });
+
+      const archiveRecord = {
+        id: uid(`arc_${supId}`),
+        type: 'SUPERVISOR_EOD',
+        dateKey: persistentState.lastOperationalDateKey,
+        dateLabel: formatShortDate(parseDateKey(persistentState.lastOperationalDateKey)),
+        archivedAt: formatNowStamp(),
+        supervisorId: supId,
+        supervisorName: acc ? acc.name : supId,
+        villasInspected: sh.villasInspected,
+        ticketsCompleted: sh.ticketsCompleted,
+        raCartsDone: cartsDone,
+        bohAreasDone: bohDone,
+        weightedScore: computeWeightedScore(sh.villasInspected, sh.ticketsCompleted, cartsDone, bohDone),
+        notes: sh.notes || '',
+        photos,
+      };
+
+      commitAtomicState((draft) => {
+        draft.archives.unshift(archiveRecord);
+        pushNotificationToDraft(draft, {
+          category: 'SYSTEM',
+          priority: 'normal',
+          title: `Supervisor EOD Archived (${archiveRecord.supervisorName})`,
+          message: `Score: ${archiveRecord.weightedScore}% (${archiveRecord.villasInspected} villas, ${archiveRecord.ticketsCompleted} tickets).`,
+          targetRoles: ['admin', supId],
+          targetView: 'ARCHIVES',
+        });
+      });
+
+      generateSupervisorPdf(archiveRecord);
+      showToast('Supervisor EOD archived & PDF downloaded');
+    }
+
+    // ==================== 7. WEIGHTED SUPERVISOR LEADERBOARD ====================
+    function renderLeaderboardView() {
+      const sups = persistentState.accounts.filter((a) => a.role === 'SUPERVISOR');
+      const rows = sups.map((sup) => {
+        const archived = persistentState.archives.filter((a) => a.type === 'SUPERVISOR_EOD' && a.supervisorId === sup.id);
+        let totalScore = archived.reduce((s, r) => s + (r.weightedScore || 0), 0);
+        let count = archived.length;
+        let totalVillas = archived.reduce((s, r) => s + (r.villasInspected || 0), 0);
+        let totalTickets = archived.reduce((s, r) => s + (r.ticketsCompleted || 0), 0);
+
+        if (uiState.leaderboardIncludeLive) {
+          const live = persistentState.supervisorShifts[sup.id];
+          if (live) {
+            const cDone = live.raCarts.filter((c) => c.checked).length;
+            const bDone = live.bohAreas.filter((b) => b.checked).length;
+            totalScore += computeWeightedScore(live.villasInspected, live.ticketsCompleted, cDone, bDone);
+            totalVillas += live.villasInspected || 0;
+            totalTickets += live.ticketsCompleted || 0;
+            count += 1;
+          }
+        }
+
+        const avg = count ? Math.round((totalScore / count) * 10) / 10 : 0;
+        return { sup, avg, count, totalVillas, totalTickets };
+      });
+
+      rows.sort((a, b) => b.avg - a.avg);
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif text-2xl font-bold text-navy">Supervisor Performance Leaderboard</h2>
+              <p class="text-xs text-slate-500">Weighted formula: Villas 35% &bull; LIME Desk Tickets 25% &bull; 6 RA Carts 20% &bull; 10 BOH Areas 20%</p>
+            </div>
+            <label class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-navy cursor-pointer">
+              <input type="checkbox" ${uiState.leaderboardIncludeLive ? 'checked' : ''} onchange="uiState.leaderboardIncludeLive=this.checked;renderApp()" class="accent-navy" />
+              Include Today's Live Shift
+            </label>
+          </div>
+
+          <div class="space-y-3">
+            ${rows
+              .map(
+                (r, idx) => `
+                <div class="bg-white rounded-2xl p-5 border ${idx === 0 ? 'border-champagne ring-1 ring-champagne/40' : 'border-slate-200'} shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div class="flex items-center gap-4">
+                    <div class="w-11 h-11 rounded-2xl flex items-center justify-center font-serif text-lg font-bold ${
+                      idx === 0 ? 'bg-champagne text-navy' : 'bg-navy text-white'
+                    }">#${idx + 1}</div>
+                    <div>
+                      <h3 class="font-serif text-lg font-bold text-navy">${escapeHtml(r.sup.name)}</h3>
+                      <p class="text-xs text-slate-500">${r.count} shift(s) counted &bull; ${r.totalVillas} villas &bull; ${r.totalTickets} tickets</p>
+                    </div>
+                  </div>
+                  <div class="text-left sm:text-right">
+                    <p class="font-serif text-3xl font-bold text-navy">${r.avg}%</p>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-emeraldOps">Weighted Average</p>
+                  </div>
+                </div>
+              `
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== 8. UNIFIED ARCHIVES & BRANDED PDF GENERATOR ====================
+    function renderArchivesView() {
+      const user = getCurrentUser();
+      const isAdmin = user.role === 'ADMIN';
+      let list = persistentState.archives || [];
+
+      if (!isAdmin) {
+        list = list.filter((a) => a.type === 'SUPERVISOR_EOD' && a.supervisorId === user.id);
+      } else if (uiState.archiveFilter !== 'ALL') {
+        list = list.filter((a) => a.type === uiState.archiveFilter);
+      }
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif text-2xl font-bold text-navy">Unified PDF Archives</h2>
+              <p class="text-xs text-slate-500">Download branded A4 Executive Housekeeper &amp; Supervisor EOD reports.</p>
+            </div>
+            ${
+              isAdmin
+                ? `
+                  <div class="flex items-center gap-1.5">
+                    ${['ALL', 'EH_DAILY', 'SUPERVISOR_EOD']
+                      .map(
+                        (f) => `
+                        <button type="button" onclick="uiState.archiveFilter='${f}';renderApp()" class="px-3 py-2 rounded-xl text-xs font-semibold ${
+                          uiState.archiveFilter === f ? 'bg-navy text-white' : 'bg-white border border-slate-200 text-navy'
+                        }">${f === 'ALL' ? 'All' : f === 'EH_DAILY' ? 'EH Daily' : 'Supervisor EOD'}</button>
+                      `
+                      )
+                      .join('')}
+                  </div>
+                `
+                : ''
+            }
+          </div>
+
+          ${
+            list.length === 0
+              ? '<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-200">No archived reports found.</div>'
+              : `
+                <div class="space-y-3">
+                  ${list
+                    .map((arc) => {
+                      const isEh = arc.type === 'EH_DAILY';
+                      return `
+                        <article class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${isEh ? 'bg-navy text-champagne' : 'bg-champagne-pale text-navy'}">
+                                ${isEh ? 'EH Daily Report' : `Supervisor EOD — ${escapeHtml(arc.supervisorName)}`}
+                              </span>
+                              <span class="text-xs font-bold text-navy">${escapeHtml(arc.dateLabel)}</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1">
+                              ${
+                                isEh
+                                  ? `Completion: <strong>${arc.completionPct}%</strong> (${arc.completedCount}/${arc.totalCount}) &bull; Flagged: <strong>${arc.flaggedCount}</strong>`
+                                  : `Score: <strong>${arc.weightedScore}%</strong> &bull; Villas: ${arc.villasInspected} &bull; Tickets: ${arc.ticketsCompleted} &bull; Carts: ${arc.raCartsDone}/6 &bull; BOH: ${arc.bohAreasDone}/10`
+                              }
+                            </p>
+                            <p class="text-[10px] text-slate-400 mt-0.5">Archived ${escapeHtml(arc.archivedAt)}</p>
+                          </div>
+                          <button type="button" onclick="downloadArchivePdf('${arc.id}')" class="px-4 py-2 rounded-xl bg-navy hover:bg-navy-light text-white text-xs font-semibold shrink-0">
+                            Download PDF
+                          </button>
+                        </article>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              `
+          }
+        </div>
+      `;
+    }
+
+    function downloadArchivePdf(archiveId) {
+      const arc = persistentState.archives.find((a) => a.id === archiveId);
+      if (!arc) return;
+      if (arc.type === 'EH_DAILY') generateEhDailyPdf(arc);
+      else generateSupervisorPdf(arc);
+    }
+
+    function downloadCurrentDayEhPdf() {
+      const morning = persistentState.tasks.filter((t) => t.scope === 'MORNING');
+      const done = morning.filter((t) => t.done).length;
+      const total = morning.length;
+      const flagged = morning
+        .filter((t) => t.flagged)
+        .map((t) => ({ title: t.title, category: t.category, notes: t.notes || '' }));
+      const resolvedAssigned = persistentState.assignedTasks
+        .filter((t) => t.status === 'RESOLVED')
+        .map((t) => {
+          const acc = getAccountById(t.assigneeId);
+          return { id: t.id, title: t.title, location: t.location, assigneeName: acc ? acc.name : t.assigneeId, resolvedAt: t.updatedAt };
+        });
+
+      generateEhDailyPdf({
+        dateLabel: formatShortDate(parseDateKey(persistentState.lastOperationalDateKey)),
+        archivedAt: formatNowStamp(),
+        completionPct: total ? Math.round((done / total) * 100) : 0,
+        completedCount: done,
+        totalCount: total,
+        flaggedCount: flagged.length,
+        flaggedItems: flagged,
+        resolvedAssignedTasks: resolvedAssigned,
+        tasksSnapshot: morning,
+      });
+    }
+
+    function generateEhDailyPdf(arc) {
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+        // Branded Header
+        doc.setFillColor(27, 42, 74);
+        doc.rect(0, 0, 210, 32, 'F');
+        doc.setDrawColor(197, 160, 89);
+        doc.setLineWidth(1);
+        doc.line(0, 32, 210, 32);
+
+        doc.setTextColor(197, 160, 89);
+        doc.setFontSize(9);
+        doc.text('LIME RESORT BOHOL — HOUSEKEEPING OPERATIONS', 14, 12);
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(17);
+        doc.text('Executive Housekeeper Daily Report', 14, 21);
+        doc.setFontSize(9);
+        doc.text(`Operational Date: ${arc.dateLabel}   |   Generated: ${arc.archivedAt}`, 14, 28);
+
+        // KPI Summary
+        doc.setTextColor(27, 42, 74);
+        doc.setFontSize(11);
+        doc.text(`Completion Rate: ${arc.completionPct}% (${arc.completedCount}/${arc.totalCount})    |    Flagged Issues: ${arc.flaggedCount}`, 14, 42);
+
+        let y = 48;
+        if (arc.flaggedItems && arc.flaggedItems.length) {
+          doc.autoTable({
+            startY: y,
+            head: [['Flagged Issue', 'Category', 'Remarks']],
+            body: arc.flaggedItems.map((f) => [f.title, f.category, f.notes || '—']),
+            headStyles: { fillColor: [192, 57, 43] },
+            styles: { fontSize: 8.5 },
+          });
+          y = doc.lastAutoTable.finalY + 8;
+        }
+
+        if (arc.resolvedAssignedTasks && arc.resolvedAssignedTasks.length) {
+          doc.autoTable({
+            startY: y,
+            head: [['Task ID', 'Resolved Assigned Task', 'Location', 'Supervisor', 'Resolved At']],
+            body: arc.resolvedAssignedTasks.map((t) => [t.id, t.title, t.location, t.assigneeName, t.resolvedAt]),
+            headStyles: { fillColor: [30, 126, 91] },
+            styles: { fontSize: 8.5 },
+          });
+          y = doc.lastAutoTable.finalY + 8;
+        }
+
+        doc.autoTable({
+          startY: y,
+          head: [['Status', 'Category', 'Task Description', 'Priority', 'Time', 'Notes']],
+          body: (arc.tasksSnapshot || []).map((t) => [
+            t.done ? 'DONE' : 'OPEN',
+            t.category,
+            t.title,
+            t.priority,
+            t.completedAt || '—',
+            t.notes || '—',
+          ]),
+          headStyles: { fillColor: [27, 42, 74] },
+          styles: { fontSize: 8 },
+        });
+
+        const sigY = Math.min(275, doc.lastAutoTable.finalY + 18);
+        doc.setDrawColor(150);
+        doc.line(14, sigY, 85, sigY);
+        doc.setFontSize(8.5);
+        doc.text('Executive Housekeeper Signature & Date', 14, sigY + 5);
+
+        doc.save(`LIME_EH_Report_${arc.dateLabel.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
+      } catch (err) {
+        console.error('EH PDF error:', err);
+        showToast('Unable to generate EH PDF');
+      }
+    }
+
+    function generateSupervisorPdf(arc) {
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+        doc.setFillColor(27, 42, 74);
+        doc.rect(0, 0, 210, 32, 'F');
+        doc.setDrawColor(197, 160, 89);
+        doc.setLineWidth(1);
+        doc.line(0, 32, 210, 32);
+
+        doc.setTextColor(197, 160, 89);
+        doc.setFontSize(9);
+        doc.text('LIME RESORT BOHOL — SUPERVISOR EOD REPORT', 14, 12);
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(17);
+        doc.text(`${arc.supervisorName} — Daily Performance`, 14, 21);
+        doc.setFontSize(9);
+        doc.text(`Date: ${arc.dateLabel}   |   Weighted Score: ${arc.weightedScore}%`, 14, 28);
+
+        doc.autoTable({
+          startY: 40,
+          head: [['Metric', 'Completed', 'Target', 'Weight']],
+          body: [
+            ['Inspected Villas', String(arc.villasInspected), String(TARGET_VILLAS), '35%'],
+            ['LIME Desk Tickets', String(arc.ticketsCompleted), String(TARGET_TICKETS), '25%'],
+            ['RA Carts Verified', String(arc.raCartsDone), String(RA_CARTS.length), '20%'],
+            ['BOH Areas Verified', String(arc.bohAreasDone), String(BOH_AREAS.length), '20%'],
+          ],
+          headStyles: { fillColor: [27, 42, 74] },
+          styles: { fontSize: 9 },
+        });
+
+        let y = doc.lastAutoTable.finalY + 8;
+        if (arc.notes) {
+          doc.setTextColor(27, 42, 74);
+          doc.setFontSize(9.5);
+          doc.text(`Remarks: ${arc.notes}`, 14, y, { maxWidth: 180 });
+          y += 12;
+        }
+
+        if (arc.photos && arc.photos.length) {
+          doc.setFontSize(11);
+          doc.setTextColor(27, 42, 74);
+          doc.text('Watermarked Live Photo Evidence', 14, y);
+          y += 5;
+          let col = 0;
+          arc.photos.forEach((ph) => {
+            if (y > 235) {
+              doc.addPage();
+              y = 18;
+              col = 0;
+            }
+            const x = col === 0 ? 14 : 110;
+            try {
+              doc.addImage(ph.dataUrl, 'JPEG', x, y, 86, 56);
+              doc.setFontSize(7.5);
+              doc.text(`${ph.label} (${ph.stampedAt || ''})`, x, y + 60, { maxWidth: 86 });
+            } catch (imgErr) {
+              console.warn('Photo embed skipped:', imgErr);
+            }
+            if (col === 1) {
+              col = 0;
+              y += 68;
+            } else {
+              col = 1;
+            }
+          });
+        }
+
+        doc.save(`LIME_Supervisor_${arc.supervisorName.replace(/\s+/g, '_')}_${arc.dateLabel.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
+      } catch (err) {
+        console.error('Supervisor PDF error:', err);
+        showToast('Unable to generate Supervisor PDF');
+      }
+    }
+
+    // ==================== 9. CONNECTED APPS LAUNCHPAD ====================
+    function normalizeAppUrl(raw) {
+      const trimmed = String(raw || '').trim();
+      if (!trimmed) return '';
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return `https://${trimmed}`;
+    }
+
+    function renderConnectedAppsView() {
+      const user = getCurrentUser();
+      const isAdmin = user.role === 'ADMIN';
+      const apps = (persistentState.connectedApps || []).filter((a) => isAdmin || a.visibleToSupervisors);
+      const activeEmbed = uiState.embeddedAppId ? apps.find((a) => a.id === uiState.embeddedAppId && a.url) : null;
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-serif text-2xl font-bold text-navy">Connected Resort Apps</h2>
+              <p class="text-xs text-slate-500">One-click launchpad for PA Pulse, LIME Desk, and Hkeep.</p>
+            </div>
+            ${
+              isAdmin
+                ? '<button type="button" onclick="openAccountSettingsModal()" class="px-4 py-2.5 rounded-xl bg-navy hover:bg-navy-light text-white text-xs font-semibold shadow-sm">Edit App URLs in Settings</button>'
+                : ''
+            }
+          </div>
+
+          ${
+            apps.length === 0
+              ? '<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-500 border border-slate-200">No connected apps are currently enabled for your role.</div>'
+              : `
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  ${apps
+                    .map((app) => {
+                      const hasUrl = !!(app.url && app.url.trim());
+                      const cleanUrl = normalizeAppUrl(app.url);
+                      const isEmbeddedNow = activeEmbed && activeEmbed.id === app.id;
+                      return `
+                        <article class="bg-white rounded-2xl p-5 border ${isEmbeddedNow ? 'border-champagne ring-2 ring-champagne/30' : 'border-slate-200'} shadow-xs flex flex-col justify-between gap-4">
+                          <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                hasUrl ? 'bg-emeraldOps/15 text-emeraldOps' : 'bg-champagne-pale text-navy'
+                              }">${hasUrl ? 'Connected' : 'URL Not Set'}</span>
+                              <span class="text-[10px] font-semibold text-slate-400">${app.openMode === 'embed' ? 'Embedded View' : 'New Tab'}</span>
+                            </div>
+                            <h3 class="font-serif text-xl font-bold text-navy">${escapeHtml(app.name)}</h3>
+                            <p class="text-xs text-slate-500">${escapeHtml(app.subtitle)}</p>
+                            ${
+                              hasUrl
+                                ? `<p class="text-[11px] text-slate-400 truncate bg-alabaster px-2.5 py-1.5 rounded-lg border border-slate-200/70">${escapeHtml(cleanUrl)}</p>`
+                                : '<p class="text-[11px] text-slate-400 italic">Paste the app web link in Settings to activate.</p>'
+                            }
+                          </div>
+
+                          <div class="flex items-center gap-2 pt-1">
+                            <button type="button" onclick="launchConnectedApp('${app.id}')" class="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition ${
+                              hasUrl ? 'bg-navy hover:bg-navy-light text-white' : 'bg-champagne hover:bg-champagne-light text-navy font-bold'
+                            }">
+                              ${hasUrl ? (app.openMode === 'embed' ? 'Open Inside Suite' : 'Launch App ↗') : isAdmin ? 'Configure URL' : 'Unavailable'}
+                            </button>
+                            ${
+                              hasUrl && app.openMode === 'embed'
+                                ? `<a href="${escapeHtml(cleanUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-2.5 rounded-xl bg-alabaster border border-slate-200 text-navy text-xs font-semibold hover:border-champagne" title="Open in New Tab">↗</a>`
+                                : ''
+                            }
+                          </div>
+                        </article>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              `
+          }
+
+          ${
+            activeEmbed
+              ? `
+                <section class="bg-white rounded-2xl border border-champagne shadow-md overflow-hidden">
+                  <div class="bg-navy px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-champagne">
+                    <div class="min-w-0">
+                      <p class="text-[10px] font-bold uppercase tracking-wider text-champagne">Embedded App Viewer</p>
+                      <h3 class="font-serif text-base font-semibold text-white truncate">${escapeHtml(activeEmbed.name)}</h3>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <a href="${escapeHtml(normalizeAppUrl(activeEmbed.url))}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-champagne text-xs font-semibold">Open in New Tab ↗</a>
+                      <button type="button" onclick="closeEmbeddedApp()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">Close</button>
+                    </div>
+                  </div>
+                  <div class="bg-alabaster px-4 py-2 text-[11px] text-slate-500 border-b border-slate-200">
+                    If the app appears blank due to its security headers, click <strong>Open in New Tab ↗</strong> above.
+                  </div>
+                  <iframe src="${escapeHtml(normalizeAppUrl(activeEmbed.url))}" title="${escapeHtml(activeEmbed.name)}" class="w-full h-[65vh] border-0 bg-white"></iframe>
+                </section>
+              `
+              : ''
+          }
+        </div>
+      `;
+    }
+
+    function launchConnectedApp(appId) {
+      const app = (persistentState.connectedApps || []).find((a) => a.id === appId);
+      if (!app) return;
+      const cleanUrl = normalizeAppUrl(app.url);
+
+      if (!cleanUrl) {
+        if (getCurrentUser().role === 'ADMIN') {
+          openAccountSettingsModal();
+          showToast(`Paste the URL for ${app.name} in Settings`);
+        } else {
+          showToast(`${app.name} URL has not been configured by Admin yet`);
+        }
+        return;
+      }
+
+      if (app.openMode === 'embed') {
+        uiState.embeddedAppId = app.id;
+        uiState.activeView = 'CONNECTED_APPS';
+        renderApp();
+      } else {
+        window.open(cleanUrl, '_blank', 'noopener,noreferrer');
+      }
+    }
+
+    function closeEmbeddedApp() {
+      uiState.embeddedAppId = null;
+      renderApp();
+    }
+
+    // ==================== LIVE CAMERA WATERMARK ENGINE ====================
+    function openCameraForSupItem(supId, listKey, itemId, label) {
+      uiState.cameraContext = { type: 'SUP_ITEM', supId, listKey, itemId, label };
+      startLiveCamera(`Proof: ${label}`);
+    }
+
+    function openCameraForTaskProof(taskId) {
+      const tsk = persistentState.assignedTasks.find((t) => t.id === taskId);
+      if (!tsk) return;
+      uiState.cameraContext = { type: 'TASK_PROOF', taskId, label: `${tsk.id} • ${tsk.location}` };
+      startLiveCamera(`Task Proof: ${tsk.id}`);
+    }
+
+    function openCameraForAssignedRef() {
+      uiState.cameraContext = { type: 'TASK_REF', label: 'Executive Reference Photo' };
+      startLiveCamera('Capture Reference Photo');
+    }
+
+    async function startLiveCamera(title) {
+      document.getElementById('cameraModalTitle').textContent = title;
+      const video = document.getElementById('cameraVideo');
+      const fallback = document.getElementById('cameraFallbackMsg');
+      fallback.classList.add('hidden');
+      video.classList.remove('hidden');
+      openModal('cameraModal');
+
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Camera API unavailable in this browser context.');
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 960 }, height: { ideal: 720 } },
+          audio: false,
+        });
+        uiState.cameraStream = stream;
+        video.srcObject = stream;
+      } catch (err) {
+        video.classList.add('hidden');
+        fallback.textContent = 'Camera preview unavailable in this sandbox or permission denied. You can still tap "Capture & Stamp Proof" to record a timestamped verification card.';
+        fallback.classList.remove('hidden');
+      }
+    }
+
+    function closeCameraModal() {
+      if (uiState.cameraStream) {
+        uiState.cameraStream.getTracks().forEach((t) => t.stop());
+        uiState.cameraStream = null;
+      }
+      const video = document.getElementById('cameraVideo');
+      if (video) video.srcObject = null;
+      closeModal('cameraModal');
+    }
+
+    function captureWatermarkedPhoto() {
+      const ctxInfo = uiState.cameraContext;
+      if (!ctxInfo) return;
+      const video = document.getElementById('cameraVideo');
+      const canvas = document.getElementById('cameraCanvas');
+      const w = 640;
+      const h = 480;
+      canvas.width = w;
+      canvas.height = h;
+      const c = canvas.getContext('2d');
+
+      if (uiState.cameraStream && video.videoWidth > 0) {
+        c.drawImage(video, 0, 0, w, h);
+      } else {
+        c.fillStyle = '#1B2A4A';
+        c.fillRect(0, 0, w, h);
+        c.fillStyle = '#C5A059';
+        c.font = 'bold 22px Inter, sans-serif';
+        c.fillText('LIME RESORT BOHOL — VERIFIED STAMP', 30, 220);
+        c.fillStyle = '#FFFFFF';
+        c.font = '16px Inter, sans-serif';
+        c.fillText(ctxInfo.label || 'Live Proof Verification', 30, 255);
+      }
+
+      // Burn-in dark watermark strip
+      const stamp = formatNowStamp();
+      const actor = getCurrentUser().name;
+      c.fillStyle = 'rgba(17, 28, 51, 0.82)';
+      c.fillRect(0, h - 72, w, 72);
+      c.fillStyle = '#C5A059';
+      c.font = 'bold 14px Inter, sans-serif';
+      c.fillText(`LIME RESORT BOHOL  •  ${ctxInfo.label}`, 16, h - 44);
+      c.fillStyle = '#FFFFFF';
+      c.font = '13px Inter, sans-serif';
+      c.fillText(`Captured by ${actor}  •  ${stamp}`, 16, h - 18);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+      closeCameraModal();
+
+      if (ctxInfo.type === 'TASK_REF') {
+        uiState.draftRefPhoto = dataUrl;
+        document.getElementById('atRefPhotoPreview').src = dataUrl;
+        document.getElementById('atRefPhotoPreviewWrap').classList.remove('hidden');
+        showToast('Reference photo captured');
+      } else if (ctxInfo.type === 'TASK_PROOF') {
+        commitAtomicState((draft) => {
+          const tsk = draft.assignedTasks.find((t) => t.id === ctxInfo.taskId);
+          if (!tsk) return;
+          tsk.proofPhoto = dataUrl;
+          tsk.updatedAt = stamp;
+          tsk.auditLog = tsk.auditLog || [];
+          tsk.auditLog.push({ at: stamp, actor, action: 'Watermarked live proof photo attached' });
+          pushNotificationToDraft(draft, {
+            category: 'TASK',
+            priority: 'normal',
+            title: `Proof Photo Uploaded: ${tsk.id}`,
+            message: `${actor} attached live watermarked proof for ${tsk.location}.`,
+            targetRoles: ['admin', tsk.assigneeId],
+            targetView: 'ASSIGNED_TASKS',
+          });
+        });
+        showToast('Watermarked proof saved to task');
+      } else if (ctxInfo.type === 'SUP_ITEM') {
+        commitAtomicState((draft) => {
+          const sh = draft.supervisorShifts[ctxInfo.supId];
+          if (!sh) return;
+          const item = (sh[ctxInfo.listKey] || []).find((i) => i.id === ctxInfo.itemId);
+          if (!item) return;
+          item.photo = dataUrl;
+          item.checked = true;
+          item.stampedAt = stamp;
+
+          sh.milestonesNotified = sh.milestonesNotified || {};
+          const acc = draft.accounts.find((a) => a.id === ctxInfo.supId);
+          const supName = acc ? acc.name : ctxInfo.supId;
+
+          if (ctxInfo.listKey === 'raCarts' && sh.raCarts.every((x) => x.checked) && !sh.milestonesNotified.carts) {
+            sh.milestonesNotified.carts = true;
+            pushNotificationToDraft(draft, {
+              category: 'SYSTEM',
+              priority: 'normal',
+              title: 'All 6 RA Carts Verified',
+              message: `${supName} completed photo verification for all 6 RA Carts.`,
+              targetRoles: ['admin', ctxInfo.supId],
+              targetView: 'SUPERVISOR',
+            });
+          }
+          if (ctxInfo.listKey === 'bohAreas' && sh.bohAreas.every((x) => x.checked) && !sh.milestonesNotified.boh) {
+            sh.milestonesNotified.boh = true;
+            pushNotificationToDraft(draft, {
+              category: 'SYSTEM',
+              priority: 'normal',
+              title: 'All 10 BOH Areas Verified',
+              message: `${supName} completed photo verification for all 10 BOH Areas.`,
+              targetRoles: ['admin', ctxInfo.supId],
+              targetView: 'SUPERVISOR',
+            });
+          }
+        });
+        showToast('Live camera proof verified & stamped');
+      }
+    }
+
+    // ==================== NOTIFICATION PANEL ENGINE ====================
+    function getVisibleNotificationsForCurrentUser() {
+      const user = getCurrentUser();
+      if (!user) return [];
+      return (persistentState.notifications || []).filter(
+        (n) =>
+          (n.targetRoles || []).includes(user.id) &&
+          !(n.dismissedBy || []).includes(user.id)
+      );
+    }
+
+    function updateNotificationBellBadge() {
+      const user = getCurrentUser();
+      if (!user) return;
+      const visible = getVisibleNotificationsForCurrentUser();
+      const unread = visible.filter((n) => !(n.readBy || []).includes(user.id));
+      const hasUrgent = unread.some((n) => n.priority === 'high' || n.priority === 'vip');
+
+      const badge = document.getElementById('notifUnreadBadge');
+      const pulse = document.getElementById('notifPulseRing');
+      if (unread.length > 0) {
+        badge.textContent = unread.length > 9 ? '9+' : String(unread.length);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+      if (hasUrgent) pulse.classList.remove('hidden');
+      else pulse.classList.add('hidden');
+    }
+
+    function openNotificationDrawer() {
+      uiState.notifDrawerOpen = true;
+      document.getElementById('notificationDrawerBackdrop').classList.remove('hidden');
+      document.getElementById('notificationDrawer').classList.remove('translate-x-full');
+      document.getElementById('notifSyncToast').classList.add('hidden');
+      renderNotificationDrawer();
+    }
+
+    function closeNotificationDrawer() {
+      uiState.notifDrawerOpen = false;
+      document.getElementById('notificationDrawerBackdrop').classList.add('hidden');
+      document.getElementById('notificationDrawer').classList.add('translate-x-full');
+    }
+
+    function toggleBroadcastForm() {
+      uiState.notifBroadcastOpen = !uiState.notifBroadcastOpen;
+      document.getElementById('notifBroadcastForm').classList.toggle('hidden', !uiState.notifBroadcastOpen);
+      document.getElementById('notifBroadcastChevron').textContent = uiState.notifBroadcastOpen ? '▲' : '▼';
+    }
+
+    function handleSendBroadcast(e) {
+      e.preventDefault();
+      const target = document.getElementById('bcTargetInput').value;
+      const priority = document.getElementById('bcPriorityInput').value;
+      const title = document.getElementById('bcTitleInput').value.trim();
+      const message = document.getElementById('bcMessageInput').value.trim();
+      if (!title || !message) return;
+
+      const targetRoles = target === 'ALL_SUP' ? ['admin', 'sup1', 'sup2'] : ['admin', target];
+      commitAtomicState((draft) => {
+        pushNotificationToDraft(draft, {
+          category: 'ALERT',
+          priority,
+          title,
+          message,
+          targetRoles,
+          targetView: 'DASHBOARD',
+        });
+      });
+
+      document.getElementById('bcTitleInput').value = '';
+      document.getElementById('bcMessageInput').value = '';
+      uiState.notifBroadcastOpen = false;
+      renderNotificationDrawer();
+      showToast('Team alert broadcasted');
+    }
+
+    function renderNotificationDrawer() {
+      const user = getCurrentUser();
+      const visible = getVisibleNotificationsForCurrentUser();
+      const unreadCount = visible.filter((n) => !(n.readBy || []).includes(user.id)).length;
+      document.getElementById('notifDrawerUnreadPill').textContent = `${unreadCount} unread`;
+
+      const bcWrap = document.getElementById('notifBroadcastWrap');
+      if (user.role === 'ADMIN') {
+        bcWrap.classList.remove('hidden');
+        const sups = persistentState.accounts.filter((a) => a.role === 'SUPERVISOR');
+        document.getElementById('bcTargetInput').innerHTML =
+          '<option value="ALL_SUP">All Supervisors</option>' +
+          sups.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+      } else {
+        bcWrap.classList.add('hidden');
+      }
+
+      const tabs = [
+        { id: 'ALL', label: 'All' },
+        { id: 'UNREAD', label: `Unread (${unreadCount})` },
+        { id: 'TASK', label: 'Tasks' },
+        { id: 'ALERT', label: 'Alerts' },
+        { id: 'SYSTEM', label: 'System' },
+      ];
+      document.getElementById('notifFilterTabs').innerHTML = tabs
+        .map(
+          (t) => `
+          <button type="button" onclick="uiState.notifFilter='${t.id}';renderNotificationDrawer()" class="px-3 py-1.5 rounded-xl text-[11px] font-semibold shrink-0 transition ${
+            uiState.notifFilter === t.id ? 'bg-navy text-white' : 'bg-white border border-slate-200 text-slate-600'
+          }">${t.label}</button>
+        `
+        )
+        .join('');
+
+      const filtered = visible.filter((n) => {
+        const isRead = (n.readBy || []).includes(user.id);
+        if (uiState.notifFilter === 'UNREAD') return !isRead;
+        if (uiState.notifFilter === 'ALL') return true;
+        return n.category === uiState.notifFilter;
+      });
+
+      const listEl = document.getElementById('notifDrawerList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-10">You are all caught up.</p>';
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map((n) => {
+          const isRead = (n.readBy || []).includes(user.id);
+          const borderCls =
+            n.priority === 'vip'
+              ? 'border-l-4 border-l-champagne'
+              : n.priority === 'high'
+                ? 'border-l-4 border-l-crimsonOps'
+                : 'border-l-4 border-l-navy/30';
+          return `
+            <div onclick="openNotificationTarget('${n.id}')" class="p-3.5 rounded-2xl border border-slate-200 ${borderCls} ${
+              isRead ? 'bg-white/70 opacity-80' : 'bg-white shadow-xs'
+            } cursor-pointer hover:border-champagne transition space-y-1">
+              <div class="flex items-start justify-between gap-2">
+                <p class="text-xs font-bold text-navy">${!isRead ? '<span class="inline-block w-2 h-2 rounded-full bg-crimsonOps mr-1.5"></span>' : ''}${escapeHtml(n.title)}</p>
+                <button type="button" onclick="event.stopPropagation();dismissNotification('${n.id}')" class="text-[11px] text-slate-400 hover:text-crimsonOps px-1">✕</button>
+              </div>
+              <p class="text-[11px] text-slate-600 leading-relaxed">${escapeHtml(n.message)}</p>
+              <div class="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
+                <span>${escapeHtml(n.category)} &bull; ${escapeHtml(n.timeLabel || '')}</span>
+                <span class="font-semibold text-navy">Open &rarr;</span>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function openNotificationTarget(notifId) {
+      const user = getCurrentUser();
+      let targetView = 'DASHBOARD';
+      commitAtomicState((draft) => {
+        const n = draft.notifications.find((x) => x.id === notifId);
+        if (!n) return;
+        if (!Array.isArray(n.readBy)) n.readBy = [];
+        if (!n.readBy.includes(user.id)) n.readBy.push(user.id);
+        targetView = n.targetView || (user.role === 'ADMIN' ? 'DASHBOARD' : 'SUPERVISOR');
+      });
+      closeNotificationDrawer();
+      const allowed = getNavItemsForRole(user.role).map((i) => i.id);
+      if (allowed.includes(targetView)) setActiveView(targetView);
+    }
+
+    function dismissNotification(notifId) {
+      const user = getCurrentUser();
+      commitAtomicState((draft) => {
+        const n = draft.notifications.find((x) => x.id === notifId);
+        if (!n) return;
+        if (!Array.isArray(n.dismissedBy)) n.dismissedBy = [];
+        if (!n.dismissedBy.includes(user.id)) n.dismissedBy.push(user.id);
+      });
+    }
+
+    function markAllNotificationsRead() {
+      const user = getCurrentUser();
+      commitAtomicState((draft) => {
+        draft.notifications.forEach((n) => {
+          if ((n.targetRoles || []).includes(user.id)) {
+            if (!Array.isArray(n.readBy)) n.readBy = [];
+            if (!n.readBy.includes(user.id)) n.readBy.push(user.id);
+          }
+        });
+      });
+      showToast('All notifications marked read');
+    }
+
+    function clearReadNotifications() {
+      const user = getCurrentUser();
+      commitAtomicState((draft) => {
+        draft.notifications.forEach((n) => {
+          if ((n.readBy || []).includes(user.id)) {
+            if (!Array.isArray(n.dismissedBy)) n.dismissedBy = [];
+            if (!n.dismissedBy.includes(user.id)) n.dismissedBy.push(user.id);
+          }
+        });
+      });
+      showToast('Read notifications cleared');
+    }
+
+    // ==================== ADMIN SETTINGS & JSON BACKUP ====================
+    function openAccountSettingsModal() {
+      document.getElementById('settingsCutoffInput').value = String(persistentState.cutoffHour);
+      document.getElementById('settingsAccountsList').innerHTML = persistentState.accounts
+        .map(
+          (acc) => `
+          <div class="grid grid-cols-3 gap-2 items-center">
+            <input id="acc-name-${acc.id}" type="text" value="${escapeHtml(acc.name)}" class="col-span-2 px-3 py-2 rounded-xl bg-alabaster border border-slate-200 text-xs font-medium text-navy" />
+            <input id="acc-pin-${acc.id}" type="text" maxlength="4" value="${escapeHtml(acc.pin)}" placeholder="PIN" class="px-3 py-2 rounded-xl bg-alabaster border border-slate-200 text-xs font-bold text-center text-navy" />
+          </div>
+        `
+        )
+        .join('');
+
+      document.getElementById('settingsConnectedAppsList').innerHTML = (persistentState.connectedApps || buildDefaultConnectedApps())
+        .map(
+          (app) => `
+          <div class="p-3 rounded-2xl bg-alabaster border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-navy">${escapeHtml(app.name)}</span>
+              <label class="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer">
+                <input id="app-sup-${app.id}" type="checkbox" ${app.visibleToSupervisors ? 'checked' : ''} class="accent-navy" />
+                Show to Supervisors
+              </label>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="app-url-${app.id}" type="url" value="${escapeHtml(app.url || '')}" placeholder="https://..." class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-navy" />
+              <select id="app-mode-${app.id}" class="px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-navy">
+                <option value="newtab" ${app.openMode !== 'embed' ? 'selected' : ''}>New Tab</option>
+                <option value="embed" ${app.openMode === 'embed' ? 'selected' : ''}>Embed in App</option>
+              </select>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+
+      openModal('accountSettingsModal');
+    }
+
+    function handleSaveSettings(e) {
+      e.preventDefault();
+      const newCutoff = parseInt(document.getElementById('settingsCutoffInput').value, 10);
+      commitAtomicState((draft) => {
+        draft.cutoffHour = isNaN(newCutoff) ? 5 : newCutoff;
+        draft.accounts.forEach((acc) => {
+          const nEl = document.getElementById(`acc-name-${acc.id}`);
+          const pEl = document.getElementById(`acc-pin-${acc.id}`);
+          if (nEl && nEl.value.trim()) acc.name = nEl.value.trim();
+          if (pEl && /^\d{4}$/.test(pEl.value.trim())) acc.pin = pEl.value.trim();
+        });
+        if (!Array.isArray(draft.connectedApps) || !draft.connectedApps.length) {
+          draft.connectedApps = buildDefaultConnectedApps();
+        }
+        draft.connectedApps.forEach((app) => {
+          const uEl = document.getElementById(`app-url-${app.id}`);
+          const mEl = document.getElementById(`app-mode-${app.id}`);
+          const sEl = document.getElementById(`app-sup-${app.id}`);
+          if (uEl) app.url = uEl.value.trim();
+          if (mEl) app.openMode = mEl.value === 'embed' ? 'embed' : 'newtab';
+          if (sEl) app.visibleToSupervisors = !!sEl.checked;
+        });
+      });
+      closeModal('accountSettingsModal');
+      showToast('Settings, accounts & app links updated');
+    }
+
+    function exportJsonBackup() {
+      try {
+        const blob = new Blob([JSON.stringify(persistentState, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `LIME_Housekeeping_Backup_${persistentState.lastOperationalDateKey}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('JSON backup downloaded');
+      } catch (err) {
+        showToast('Backup export failed');
+      }
+    }
+
+    function importJsonBackup(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
+          commitAtomicState((draft) => {
+            Object.assign(draft, {
+              nextTaskSeq: parsed.nextTaskSeq || 1003,
+              accounts: parsed.accounts || draft.accounts,
+              connectedApps: Array.isArray(parsed.connectedApps) && parsed.connectedApps.length ? parsed.connectedApps : draft.connectedApps,
+              cutoffHour: typeof parsed.cutoffHour === 'number' ? parsed.cutoffHour : 5,
+              lastOperationalDateKey: parsed.lastOperationalDateKey || draft.lastOperationalDateKey,
+              tasks: Array.isArray(parsed.tasks) ? parsed.tasks : draft.tasks,
+              nextDayPlans: Array.isArray(parsed.nextDayPlans) ? parsed.nextDayPlans : draft.nextDayPlans,
+              calendarEvents: Array.isArray(parsed.calendarEvents) ? parsed.calendarEvents : draft.calendarEvents,
+              supervisorShifts: parsed.supervisorShifts || draft.supervisorShifts,
+              assignedTasks: Array.isArray(parsed.assignedTasks) ? parsed.assignedTasks : draft.assignedTasks,
+              archives: Array.isArray(parsed.archives) ? parsed.archives : draft.archives,
+              notifications: Array.isArray(parsed.notifications) ? parsed.notifications : draft.notifications,
+            });
+          });
+          closeModal('accountSettingsModal');
+          showToast('Backup restored successfully');
+        } catch (err) {
+          showToast('Invalid JSON backup file');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== MODALS, TOASTS & CLOCK ====================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }, 2800);
+    }
+
+    function updateHeaderClock() {
+      const now = new Date();
+      const dateEl = document.getElementById('headerDate');
+      const clockEl = document.getElementById('headerClock');
+      if (dateEl) dateEl.textContent = formatShortDate(now);
+      if (clockEl) clockEl.textContent = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    // ==================== CROSS-TAB ATOMIC SYNC & INIT ====================
+    window.addEventListener('storage', (ev) => {
+      if (ev.key !== STORAGE_KEY || !ev.newValue) return;
+      try {
+        const incoming = JSON.parse(ev.newValue);
+        if (incoming && incoming.stateRevision > persistentState.stateRevision) {
+          const prevTopId = persistentState.notifications[0] ? persistentState.notifications[0].id : null;
+          persistentState = incoming;
+          renderApp();
+
+          const newTop = persistentState.notifications[0];
+          const user = getCurrentUser();
+          if (user && newTop && newTop.id !== prevTopId && (newTop.targetRoles || []).includes(user.id)) {
+            const syncToast = document.getElementById('notifSyncToast');
+            document.getElementById('notifSyncToastText').textContent = newTop.title;
+            syncToast.classList.remove('hidden');
+            syncToast.classList.add('flex');
+            setTimeout(() => {
+              syncToast.classList.add('hidden');
+              syncToast.classList.remove('flex');
+            }, 4500);
+          }
+        }
+      } catch (err) {
+        console.warn('Cross-tab sync ignored:', err);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && uiState.notifDrawerOpen) {
+        closeNotificationDrawer();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadInitialState();
+      renderLoginAccounts();
+      updateHeaderClock();
+      setInterval(updateHeaderClock, 1000);
+      setInterval(checkAndRunAutoRollover, 60000);
+    });
+  </script>
+</body>
+</html>

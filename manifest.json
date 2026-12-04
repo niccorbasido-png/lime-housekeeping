@@ -1,0 +1,8 @@
+{
+  "name": "LIME Housekeeping Suite",
+  "short_name": "LIME HKeep",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#1B2A4A",
+  "theme_color": "#1B2A4A"
+}
